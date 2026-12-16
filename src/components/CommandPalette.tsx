@@ -15,6 +15,8 @@ import { copyShareLink } from '~/lib/localStore';
 import { ItemDbContext, WorkspaceContext, activeTabOf, characterDisplayName, openTab, plain, tabFromImport, tabLabel } from '~/lib/workspace';
 import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
+import { wowheadUrl } from '~/lib/wowhead';
+import { WowheadLink } from './WowheadLink';
 
 /** The slot an item goes in by default: an empty one, else the one holding the lower item level. */
 function defaultSlot(slots: number[], gear: Array<GearEntry | null>, ilvlOf: (id: number) => number): number {
@@ -221,7 +223,7 @@ export const CommandPalette = component$(() => {
                   const target = defaultSlot(slots, gear, ilvlOf);
                   const replacing = gear[target];
                   return (
-                    <div key={`i${row.item.id}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                    <div key={`i${row.item.id}`} class={`group/prow ${rowClass(i)}`} onMouseEnter$={() => (active.value = i)}>
                       <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                         <ItemIcon item={row.item} size={28} />
                         <span class="min-w-0 flex-1">
@@ -236,6 +238,11 @@ export const CommandPalette = component$(() => {
                         </span>
                         {row.item.ilvl ? <span class="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{row.item.ilvl}</span> : null}
                       </button>
+                      <WowheadLink
+                        href={wowheadUrl('item', row.item.id)}
+                        name={row.item.name}
+                        class={i === active.value ? '' : 'opacity-0 focus:opacity-100 group-hover/prow:opacity-100 pointer-coarse:opacity-100'}
+                      />
                       {/* Two-slot items: the other slot, one click away. */}
                       {slots
                         .filter(s => s !== target)

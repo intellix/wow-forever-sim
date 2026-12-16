@@ -28,6 +28,7 @@ import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore
 import { AppHeader } from '~/components/AppHeader';
 import { GearPanel } from '~/components/GearPanel';
 import { StartBlankDialog } from '~/components/StartBlankDialog';
+import { ClassPicker } from '~/components/ClassPicker';
 import { SiteFooter } from '~/components/SiteFooter';
 import { TalentPanel } from '~/components/TalentPanel';
 import { SimulationPanel } from '~/components/SimulationPanel';
@@ -199,29 +200,26 @@ export default component$(() => {
         /* This browser's tabs are on their way: the planner's shape meanwhile. */
         <PageSkeleton />
       ) : !activeTab ? (
-        /* Nothing open yet: invite to import or start blank */
-        <div class="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-24 text-center">
-          <Download class="h-10 w-10 text-slate-600" />
-          <h2 class="text-lg font-semibold text-slate-200">Open a character to get started</h2>
-          <p class="text-sm text-slate-400">
-            Import your character from the WoW Forever Armory — its gear, enchants and talents come straight into the planner.
-            Each character gets its own tab, so you can flip between several at once.
-          </p>
-          <div class="flex gap-2">
+        /* Nothing open yet: what this is, then import or start from a class. */
+        <div class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
+          <div class="text-center">
+            <p class="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400/90">World of Warcraft: Forever</p>
+            <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">DPS simulator and gear planner</h1>
+            <p class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
+              Import your character from the Armory, or start from any class's preset build. Swap gear, enchants, talents and
+              rotation, and see what each change does to your DPS, simulated with wowsims' official engine. Each character gets its
+              own tab.
+            </p>
             <button
               onClick$={() => (ws.showImport = true)}
-              class="flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
+              class="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-500"
             >
               <Download class="h-4 w-4" />
-              Import character
-            </button>
-            <button
-              onClick$={() => (ws.showBlank = true)}
-              class="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
-            >
-              Start blank
+              Import your character
             </button>
           </div>
+          <h2 class="mb-3 mt-12 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
+          <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(), config })} />
         </div>
       ) : (
         <main class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -297,6 +295,15 @@ export default component$(() => {
                 spec={specOf(activeTab.config)}
                 onChange$={s => {
                   activeTab.config.simSettings = plain(s);
+                }}
+                character={{
+                  race: activeTab.config.race,
+                  classId: activeTab.config.classId,
+                  profession1: activeTab.config.profession1,
+                  profession2: activeTab.config.profession2,
+                }}
+                onCharacter$={patch => {
+                  Object.assign(activeTab.config, patch);
                 }}
               />
             </section>

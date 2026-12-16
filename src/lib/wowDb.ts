@@ -530,7 +530,10 @@ export function formatStats(stats: ItemStats): string {
  * weapon enchants also say whether they need a two-hander, a shield or an
  * off-hand item.
  */
-export async function enchantsForSlot(slotIndex: number, itemId?: number): Promise<Array<{ effectId: number; name: string; stats: ItemStats }>> {
+export async function enchantsForSlot(
+  slotIndex: number,
+  itemId?: number,
+): Promise<Array<{ effectId: number; name: string; stats: ItemStats; itemId: number; spellId: number }>> {
   const { enchantsById, simItemsById } = await getItemDb();
   if (itemId) await loadItems([itemId]);
   const itemType = SLOT_ITEM_TYPES[slotIndex];
@@ -542,13 +545,13 @@ export async function enchantsForSlot(slotIndex: number, itemId?: number): Promi
     if (item?.handType === 4) return kind === 0 || kind === 1 || (kind === 4 && item.weaponType === 8); // two-hander (staff)
     return kind === 0;
   };
-  const out: Array<{ effectId: number; name: string; stats: ItemStats }> = [];
+  const out: Array<{ effectId: number; name: string; stats: ItemStats; itemId: number; spellId: number }> = [];
   for (const e of enchantsById.values()) {
     if (e.type !== itemType && !(e.extraTypes ?? []).includes(itemType)) continue;
     if (itemType === 13 && !fitsWeapon(e.enchantType)) continue;
     // Scopes go on bows, crossbows and guns only (not wands, relics or thrown).
     if (itemType === 14 && ![1, 2, 3].includes(item?.rangedWeaponType ?? 0)) continue;
-    out.push({ effectId: e.effectId, name: e.name, stats: enchantStatList(e) });
+    out.push({ effectId: e.effectId, name: e.name, stats: enchantStatList(e), itemId: e.itemId, spellId: e.spellId });
   }
   return out;
 }

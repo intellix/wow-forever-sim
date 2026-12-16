@@ -2,6 +2,8 @@ import { Pending, component$, Fragment, useContext, useSignal, useTask$, useVisi
 import { SLOTS, SLOT_LABELS, CLASS_NAMES, type BuildConfig, type GearEntry } from '~/lib/types';
 import { displayStats, enchantsForSlot, isAbsentItem, enchantStatList, formatStats, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
 import { ItemDbContext } from '~/lib/workspace';
+import { enchantWowheadUrl, wowheadUrl } from '~/lib/wowhead';
+import { WowheadLink } from './WowheadLink';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
 import { ItemPicker } from './ItemPicker';
@@ -19,6 +21,9 @@ interface EnchantOption {
   effectId: number;
   name: string;
   stats: Record<string, number>;
+  /** For its Wowhead page. */
+  itemId: number;
+  spellId: number;
 }
 
 // Forever has necklace enchants too.
@@ -103,11 +108,12 @@ const EnchantPicker = component$<{
             </li>
           )}
           {shown.map(e => (
-            <li key={e.effectId}>
-              <button onClick$={() => onPick$(e.effectId)} class="w-full px-3 py-2 text-left hover:bg-slate-800">
+            <li key={e.effectId} class="group/ench flex items-center pr-1.5 hover:bg-slate-800">
+              <button onClick$={() => onPick$(e.effectId)} class="min-w-0 flex-1 px-3 py-2 text-left">
                 <span class="block text-xs text-emerald-300">{e.name}</span>
                 <span class="block text-[10px] text-slate-400">{formatStats(e.stats)}</span>
               </button>
+              <WowheadLink href={enchantWowheadUrl(e)} name={e.name} class="opacity-0 focus:opacity-100 group-hover/ench:opacity-100 pointer-coarse:opacity-100" />
             </li>
           ))}
           {!options.value && <li class="px-3 py-2 text-xs text-slate-500">Loading enchants…</li>}
@@ -189,11 +195,11 @@ const GearSlot = component$<{
             </span>
           )}
         </div>
-        <div class="truncate text-sm leading-tight">
+        <div class="flex min-w-0 items-center text-sm leading-tight">
           {item ? (
             <ItemTooltip item={item} side="left">
               <button
-                class="font-medium hover:underline"
+                class="truncate font-medium hover:underline"
                 style={{ color: QUALITY_COLORS[item.quality] ?? '#9d9d97' }}
                 title={`Change ${label}`}
                 onClick$={() => {
@@ -209,9 +215,10 @@ const GearSlot = component$<{
           ) : (
             <span class="italic text-slate-500">empty</span>
           )}
+          {item && <WowheadLink href={wowheadUrl('item', item.id)} name={item.name} class="ml-0.5 py-0 opacity-0 focus:opacity-100 group-hover/slot:opacity-100 pointer-coarse:opacity-100" />}
         </div>
         {/* Enchant line: click to open the picker, like a second edit affordance. */}
-        <div class="mt-0.5 h-4 truncate text-xs leading-tight">
+        <div class="mt-0.5 flex h-4 min-w-0 items-center text-xs leading-tight">
           {enchant ? (
             <ItemTooltip item={null} enchant={enchant} side="left">
               <button
@@ -239,6 +246,7 @@ const GearSlot = component$<{
               + add enchant
             </button>
           ) : null}
+          {enchant && <WowheadLink href={enchantWowheadUrl(enchant)} name={enchant.name} class="ml-0.5 py-0 opacity-0 focus:opacity-100 group-hover/slot:opacity-100 pointer-coarse:opacity-100" />}
         </div>
       </div>
 

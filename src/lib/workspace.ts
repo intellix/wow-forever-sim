@@ -111,6 +111,9 @@ export async function blankConfigFor(specKey: string, from?: BuildConfig): Promi
     ...emptyConfig(),
     classId: spec.classId,
     race: raceName(d.player.race) ?? CLASS_RACES[spec.classId] ?? '',
+    // The professions the spec's presets assume (Engineering for sappers…).
+    ...(d.player.profession1 ? { profession1: d.player.profession1 } : {}),
+    ...(d.player.profession2 ? { profession2: d.player.profession2 } : {}),
     talents: d.talents,
     gear: plain(presets.gear[0]?.items ?? Array(17).fill(null)),
     simSettings: from?.simSettings,

@@ -2,11 +2,14 @@ import { component$, useComputed$, useContext, useSignal, type QRL } from '@qwik
 import { armoryToConfig, fetchArmoryCharacter, loadGearPresets, loadTalentPresets, type GearPreset, type TalentPreset } from '~/lib/wowClient';
 import { FEATURED_CHARACTERS } from '~/lib/featured';
 import { rulesetLabel } from '~/lib/characters';
-import type { BuildConfig, GearEntry } from '~/lib/types';
+import { SLOTS, type BuildConfig, type GearEntry } from '~/lib/types';
 import { buildIcon, classCrest, treeIconForName, treePoints } from '~/lib/specs';
 import { gearExists, itemIconUrl, spellIconUrl } from '~/lib/wowDb';
 import { ItemDbContext, characterDisplayName } from '~/lib/workspace';
 import { PresetMenu, type MenuOption } from './PresetMenu';
+
+// Each menu's "None": no gear, no talents (no preset can have this key).
+const NONE_KEY = '__none__';
 
 const sameGear = (a: Array<GearEntry | null>, b: Array<GearEntry | null>): boolean =>
   a.length === b.length &&
@@ -85,6 +88,7 @@ export const GearPresetSelect = component$<
   // Wowsims' sets come summed up (their items load only when equipped).
   const presetSub = (p: GearPreset) => (p.ilvl ? `average item level ${p.ilvl}` : undefined);
   const options: MenuOption[] = [
+    { key: NONE_KEY, label: 'None', sub: 'Every slot empty' },
     ...(imported ? [{ key: 'imported', label: 'Imported', icon: iconOf(imported.gear), sub: sub(imported.gear) }] : []),
     // Each group's sets together (pre-raid and raid), groups in first-seen order.
     ...[...presets]
@@ -122,8 +126,9 @@ export const GearPresetSelect = component$<
     }),
   );
 
-  const activeKey =
-    imported && sameGear(config.gear, imported.gear)
+  const activeKey = config.gear.every(e => !e)
+    ? NONE_KEY
+    : imported && sameGear(config.gear, imported.gear)
       ? 'imported'
       : (presets.find(p => matchState(p.items) === 'full')?.key ?? players.map(playerKey).find(k => playerGear.has(k) && matchState(playerGear.get(k)!) === 'full') ?? '');
 
@@ -140,6 +145,10 @@ export const GearPresetSelect = component$<
         options={options.map(o => ({ ...o, label: o.key === activeKey && o.group ? `${o.group} · ${o.label}` : o.label }))}
         activeKey={activeKey}
         onPick$={async key => {
+          if (key === NONE_KEY) {
+            onApplyGear$(SLOTS.map(() => null), 'No gear');
+            return;
+          }
           if (key === 'imported' && imported) {
             onApplyGear$(imported.gear, 'Imported gear');
             return;
@@ -194,11 +203,15 @@ export const TalentPresetSelect = component$<
   };
 
   const options: MenuOption[] = [
+    { key: NONE_KEY, label: 'None', sub: 'No points spent' },
     ...(imported ? [{ key: 'imported', label: 'Imported', icon: iconOf(imported.talents), sub: sub(imported.talents) }] : []),
     ...talentPresets.map(t => ({ key: t.key, label: t.label, icon: iconOf(t.talents), sub: sub(t.talents) })),
   ];
-  const activeKey =
-    imported && config.talents === imported.talents ? 'imported' : (talentPresets.find(t => config.talents === t.talents)?.key ?? '');
+  const activeKey = !treePoints(config.talents).some(Boolean)
+    ? NONE_KEY
+    : imported && config.talents === imported.talents
+      ? 'imported'
+      : (talentPresets.find(t => config.talents === t.talents)?.key ?? '');
 
   return (
     <div class="flex items-center gap-2">
@@ -208,6 +221,10 @@ export const TalentPresetSelect = component$<
         options={options}
         activeKey={activeKey}
         onPick$={key => {
+          if (key === NONE_KEY) {
+            onApplyTalents$('', 'No talents');
+            return;
+          }
           if (key === 'imported' && imported) {
             onApplyTalents$(imported.talents, 'Imported talents');
             return;

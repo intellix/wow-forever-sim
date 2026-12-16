@@ -63,6 +63,39 @@ export interface ArmoryCharacter {
   professions: string[];
 }
 
+/** The playable races and their factions (1 Alliance, 2 Horde); Forever adds the two Skyborne. */
+export const RACES: Array<{ name: string; faction: 1 | 2 }> = [
+  { name: 'Human', faction: 1 },
+  { name: 'Dwarf', faction: 1 },
+  { name: 'Night Elf', faction: 1 },
+  { name: 'Gnome', faction: 1 },
+  { name: 'High Order Skyborne', faction: 1 },
+  { name: 'Orc', faction: 2 },
+  { name: 'Undead', faction: 2 },
+  { name: 'Tauren', faction: 2 },
+  { name: 'Troll', faction: 2 },
+  { name: 'Windshaper Skyborne', faction: 2 },
+];
+
+/** The races each class can be in Forever (wowsims' CLASS_RACES). */
+export const CLASS_RACES: Record<number, string[]> = {
+  1: ['Human', 'Dwarf', 'Night Elf', 'Gnome', 'High Order Skyborne', 'Orc', 'Undead', 'Tauren', 'Troll', 'Windshaper Skyborne'],
+  2: ['Human', 'Dwarf', 'Undead'],
+  3: ['Human', 'Dwarf', 'Night Elf', 'High Order Skyborne', 'Orc', 'Tauren', 'Troll', 'Windshaper Skyborne'],
+  4: ['Human', 'Dwarf', 'Night Elf', 'Gnome', 'High Order Skyborne', 'Orc', 'Undead', 'Troll', 'Windshaper Skyborne'],
+  5: ['Human', 'Dwarf', 'Night Elf', 'Gnome', 'Undead', 'Troll'],
+  7: ['Dwarf', 'Orc', 'Tauren', 'Troll', 'Windshaper Skyborne'],
+  8: ['Human', 'Gnome', 'High Order Skyborne', 'Orc', 'Undead', 'Troll'],
+  9: ['Human', 'Gnome', 'Orc', 'Undead', 'Troll'],
+  11: ['Night Elf', 'High Order Skyborne', 'Tauren', 'Windshaper Skyborne'],
+};
+
+/** A race name as compared: the Armory's "Night Elf" and the engine's "NightElf" alike. */
+export const raceKey = (name: string) => name.replace(/[\s'-]/g, '').toLowerCase();
+
+/** The professions the engine knows. */
+export const PROFESSIONS = ['Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Herbalism', 'Inscription', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring'];
+
 export interface BuildConfig {
   gear: Array<GearEntry | null>; // index aligned with SLOTS
   talents: string; // sim talent string, e.g. '0502052...-...-003'
@@ -170,7 +203,10 @@ const NO_CONSUMABLES_IF_SET = (s: Partial<SimSettings> | undefined) => (s && 'fl
 
 export interface SimRunSummary {
   id: string;
+  /** Its title: the one change since the last run, or how many. */
   label: string;
+  /** Every change since the last run, listed under the title (runs saved before kept them in the label). */
+  changes?: string[];
   dps: number;
   dpsLow: number;
   dpsHigh: number;

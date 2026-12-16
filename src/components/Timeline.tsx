@@ -1,6 +1,6 @@
 import { component$, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
 import type { SimRunSummary } from '~/lib/types';
-import { encounterKey, encounterLabel, previousComparable } from '~/lib/runs';
+import { encounterKey, encounterLabel, previousComparable, runChanges } from '~/lib/runs';
 
 interface TimelineProps {
   runs: SimRunSummary[];
@@ -82,6 +82,7 @@ export const Timeline = component$<TimelineProps>(({ runs, activeRunId, onSelect
         const isBest = run.dps === best && count > 1;
         const isWorst = run.dps === worst && count > 1;
         const pct = worst === best ? 1 : (run.dps - worst) / (best - worst);
+        const { title, changes } = runChanges(run);
         return (
           <li key={run.id} class="relative">
             <span
@@ -108,21 +109,30 @@ export const Timeline = component$<TimelineProps>(({ runs, activeRunId, onSelect
             >
               <div class="flex items-baseline justify-between gap-4">
                 <div class="min-w-0">
-                  <div class="truncate text-sm font-medium text-slate-100">{run.label || 'Simulation'}</div>
+                  <div class="text-sm font-medium text-slate-100">{title}</div>
                   <div class="text-xs text-slate-400">
                     {mixed && <span class="mr-1.5 rounded-sm bg-slate-700/70 px-1 py-px text-[10px] font-medium text-slate-300">{encounterLabel(run.config)}</span>}
                     <LocalTime iso={run.createdAt} /> · {run.iterations.toLocaleString('en-US')} iterations
                   </div>
                 </div>
-                <div class="text-right">
+                <div class="shrink-0 text-right">
                   <div
                     class={`text-lg font-bold tabular-nums ${isBest ? 'text-emerald-400' : isWorst ? 'text-rose-400' : 'text-slate-100'}`}
                   >
                     {formatDps(run.dps)}
                   </div>
-                  <div class="text-[10px] text-slate-500">DPS ± {formatDps(Math.round((run.dpsHigh - run.dpsLow) / 2))}</div>
+                  <div class="whitespace-nowrap text-[10px] text-slate-500">DPS ± {formatDps(Math.round((run.dpsHigh - run.dpsLow) / 2))}</div>
                 </div>
               </div>
+
+              {/* What changed since the run before, one per line. */}
+              {changes.length > 0 && (
+                <ul class="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-slate-300 marker:text-slate-600">
+                  {changes.map((c, i) => (
+                    <li key={i}>{c}</li>
+                  ))}
+                </ul>
+              )}
 
               {delta !== null && delta !== 0 && (
                 <div class={`mt-1 text-xs font-medium ${delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>

@@ -19,6 +19,8 @@ import {
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
 import { X } from './icons';
+import { wowheadUrl } from '~/lib/wowhead';
+import { WowheadLink } from './WowheadLink';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
 export const SORT_KEY = 'guild-forge.item-sort';
@@ -371,9 +373,9 @@ export const ItemPicker = component$<{
         </div>
         <ul class="max-h-80 overflow-y-auto">
           {r?.items.map(item => (
-            <li key={item.id}>
+            <li key={item.id} class="group/row hover:bg-slate-800">
               <ItemTooltip item={item} side="right" block>
-                <button onClick$={() => onPick$(item)} class="flex w-full items-center gap-2.5 px-3 py-1.5 text-left hover:bg-slate-800">
+                <button onClick$={() => onPick$(item)} class="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 text-left">
                   <ItemIcon item={item} size={28} />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-xs font-medium" style={{ color: QUALITY_COLORS[item.quality] ?? '#9d9d97' }}>
@@ -390,6 +392,11 @@ export const ItemPicker = component$<{
                     </span>
                   ) : null}
                 </button>
+                <WowheadLink
+                  href={wowheadUrl('item', item.id)}
+                  name={item.name}
+                  class="mx-1.5 self-center opacity-0 focus:opacity-100 group-hover/row:opacity-100 pointer-coarse:opacity-100"
+                />
               </ItemTooltip>
             </li>
           ))}

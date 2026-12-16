@@ -359,8 +359,9 @@ const ACTION_COUNTS = ['casts', 'hits', 'crits', 'misses', 'damage', 'landedHits
 function summarize(result: any, n: number): BlockSummary {
   if (result?.error?.message) throw new Error(`Simulation error: ${result.error.message}`);
   const p = playerMetrics(result);
-  const dps = p?.dps?.avg ?? 0;
-  if (!p || !dps) throw new Error('Simulation returned no DPS.');
+  // No DPS is an answer too: a rotation of no rules casts nothing.
+  if (!p) throw new Error('Simulation returned no player.');
+  const dps = p.dps?.avg ?? 0;
   const mana = extractMana(p);
   // The engine reports action and resource metrics as totals over all of the
   // call's iterations; uptimes, OOM time and time-to-OOM are already averages.

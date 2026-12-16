@@ -70,7 +70,7 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
   return (
     <div
       ref={anchorRef}
-      class={`relative max-w-full ${block ? 'flex w-full' : 'inline-flex'}`}
+      class={`relative min-w-0 max-w-full ${block ? 'flex w-full' : 'inline-flex'}`}
       onMouseEnter$={() => (show.value = true)}
       onMouseLeave$={() => (show.value = false)}
     >
@@ -114,6 +114,20 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
               ))}
             </ul>
           )}
+          {/* Where it comes from, then where to read more. */}
+          {item && item.sources.length > 0 && (
+            <div class="mt-2 border-t border-slate-800 pt-2">
+              <div class="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{item.sources.length === 1 ? 'Source' : 'Sources'}</div>
+              <ul class="mt-0.5 space-y-0.5">
+                {item.sources.slice(0, 4).map((s, i) => (
+                  <li key={i} class="text-amber-100/90">
+                    {s.label}
+                  </li>
+                ))}
+                {item.sources.length > 4 && <li class="text-slate-500">and {item.sources.length - 4} more</li>}
+              </ul>
+            </div>
+          )}
           {enchant && (
             <div class={item ? 'mt-2 border-t border-slate-800 pt-2' : ''}>
               <div class="font-semibold text-emerald-300">{enchant.name}</div>
@@ -128,6 +142,7 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
               )}
             </div>
           )}
+          <div class="mt-2 border-t border-slate-800 pt-1.5 text-[10px] text-slate-500">↗ beside the name: Wowhead, for drop rates, vendors and quests</div>
         </div>
       )}
     </div>

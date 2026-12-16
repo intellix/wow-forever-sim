@@ -173,10 +173,11 @@ export const SimulationPanel = component$(() => {
               tab.simResultRunId = filled.id;
               return;
             }
-            const label = await describeChange(config, plain(tab.runs));
+            const { label, changes } = await describeChange(config, plain(tab.runs));
             const saved = {
               id: crypto.randomUUID(),
               label,
+              ...(changes.length > 1 ? { changes } : {}),
               dps: result.dps,
               dpsLow: result.dpsLow,
               dpsHigh: result.dpsHigh,

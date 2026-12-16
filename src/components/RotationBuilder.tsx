@@ -18,6 +18,7 @@ import {
   isTargetUnit,
   metricDef,
   newRuleId,
+  NO_ROTATION,
   normalizeRotation,
   rotationIsEmpty,
   valueBody,
@@ -213,6 +214,9 @@ function renderCondition(
 const formatCasts = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 1 : 0 });
 
 const SELECT = 'rounded-sm border border-slate-700 bg-slate-900 py-1 pl-1.5 pr-6 text-[11px] text-slate-200 outline-hidden focus:border-sky-500';
+// The rotation menu's "None" (no preset can have this name).
+const NONE_KEY = '__none__';
+
 // Bigger to tap on a phone.
 const ICON_BTN = 'rounded-sm p-1.5 text-slate-500 hover:bg-slate-800 sm:p-1';
 const CHIP = 'rounded-sm bg-slate-800 px-1.5 py-1 text-[11px] text-slate-300';
@@ -740,6 +744,9 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
 
   const own = normalizeRotation(config.rotation);
   const customized = !rotationIsEmpty(own);
+  // "None": no rules at all; any rules of the build's own, to confirm before replacing.
+  const none = !!own.none && !own.priority.length && !own.prepull.length;
+  const hasRules = !!(own.priority.length || own.prepull.length);
   const rot: Rotation = customized ? own : preset.value.rotation;
   const presets = preset.value.names;
   const currentKey = preset.value.key;
@@ -768,7 +775,7 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
           <span class="text-[11px] text-slate-500">
             {rot.priority.length} rules · {rot.prepull.length} prepull
           </span>
-          {customized && (
+          {customized && !none && (
             <span class="rounded-sm bg-sky-900/50 px-1.5 py-px text-[10px] font-medium text-sky-300" title={`Your own rules, started from the ${currentKey} preset`}>
               customized
             </span>
@@ -777,19 +784,27 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
         <div class="flex items-center gap-2">
           <PresetMenu
             title="The official rotation to use — edit any rule below to make it your own"
-            options={presets.map(p => {
-              const talents = preset.value.talentsFor[p];
-              const tree =
-                treeIconForName(config.classId, p) ??
-                (talents ? buildIcon({ classId: config.classId, talents })?.icon : undefined) ??
-                specIcon(specOf(config)?.key);
-              return { key: p, label: p, ...(tree ? { icon: spellIconUrl(tree) } : {}) };
-            })}
-            activeKey={currentKey}
+            options={[
+              { key: NONE_KEY, label: 'None', trigger: 'No rotation', sub: 'Start from scratch: no rules, so nothing is cast' },
+              ...presets.map(p => {
+                const talents = preset.value.talentsFor[p];
+                const tree =
+                  treeIconForName(config.classId, p) ??
+                  (talents ? buildIcon({ classId: config.classId, talents })?.icon : undefined) ??
+                  specIcon(specOf(config)?.key);
+                return { key: p, label: p, ...(tree ? { icon: spellIconUrl(tree) } : {}) };
+              }),
+            ]}
+            activeKey={none ? NONE_KEY : currentKey}
             none="Pick a preset"
             suffix=" preset"
             onPick$={key => {
-              if (customized && !confirm(`Replace your rules with the ${key} preset?`)) return;
+              if (key === NONE_KEY) {
+                if (hasRules && !confirm('Remove all your rules?')) return;
+                onChange$(NO_ROTATION);
+                return;
+              }
+              if (hasRules && !confirm(`Replace your rules with the ${key} preset?`)) return;
               onPreset$(key);
             }}
           />
@@ -797,7 +812,7 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
             <button
               onClick$={() => onChange$(EMPTY_ROTATION)}
               class="flex items-center gap-1 rounded-lg border border-slate-600 px-2 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
-              title={`Discard your changes and use the ${currentKey} preset as is`}
+              title={none ? `Use the ${currentKey} preset again` : `Discard your changes and use the ${currentKey} preset as is`}
             >
               <RotateCcw class="h-3.5 w-3.5" />
               Reset

@@ -18,6 +18,8 @@ export interface MenuOption {
   sub?: string;
   /** A short note on the right, e.g. "partly equipped". */
   badge?: string;
+  /** The closed menu's text when this is picked, in place of the label and suffix. */
+  trigger?: string;
 }
 
 export const PresetMenu = component$<{
@@ -87,7 +89,7 @@ export const PresetMenu = component$<{
           ) : (
             <span class="h-5 w-5 shrink-0 rounded-sm border border-dashed border-slate-600" />
           ))}
-        <span class={`truncate ${current || variant === 'add' ? '' : 'text-slate-400'}`}>{current ? `${current.label}${suffix}` : none}</span>
+        <span class={`truncate ${current || variant === 'add' ? '' : 'text-slate-400'}`}>{current ? (current.trigger ?? `${current.label}${suffix}`) : none}</span>
         <ChevronDown class={`ml-auto h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${open.value ? 'rotate-180' : ''}`} />
       </button>
       {open.value && (

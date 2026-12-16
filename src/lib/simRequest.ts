@@ -3,7 +3,7 @@
 // are wowsims.com/forever's own (specs.ts), so numbers compare with theirs.
 
 import type { BuildConfig, SimSettings } from './types';
-import { simSettingsOf } from './types';
+import { PROFESSIONS, simSettingsOf } from './types';
 import { getItemDb, loadItems, type CoreDb, type RawItem, type WowEnchant } from './wowDb';
 import { normalizeRotation, rotationToApl, rotationIsEmpty } from './rotation';
 import { DEFAULT_ENCOUNTER, loadSpecPresets, rotationForTalents, specDefaults, specOf } from './specs';
@@ -19,10 +19,9 @@ const raceEnum = (name: string) => {
 };
 
 // The engine's Profession enum (plain names); anything else is left out.
-const PROFESSIONS = new Set(['Alchemy', 'Blacksmithing', 'Enchanting', 'Engineering', 'Herbalism', 'Inscription', 'Leatherworking', 'Mining', 'Skinning', 'Tailoring']);
 const professionEnum = (name: string | undefined) => {
   const key = (name ?? '').trim().replace(/^\w/, c => c.toUpperCase());
-  return PROFESSIONS.has(key) ? key : undefined;
+  return PROFESSIONS.includes(key) ? key : undefined;
 };
 
 const CLASSES: Record<number, string> = {

@@ -4,7 +4,7 @@
 // links), so no server ever stores one.
 
 import type { BuildConfig } from './types';
-import { aplToRotation, normalizeRotation, rotationIsEmpty, rotationToApl } from './rotation';
+import { EMPTY_ROTATION, NO_ROTATION, aplToRotation, normalizeRotation, rotationIsEmpty, rotationToApl } from './rotation';
 import { blankTab, plain, type WorkspaceTab } from './workspace';
 import { baselineRun } from './runs';
 
@@ -115,7 +115,9 @@ export async function tabFromShareHash(hash: string): Promise<WorkspaceTab | nul
     const shared = JSON.parse(json) as SharedBuild;
     if (shared.v !== 1 || !shared.config) return null;
     const { apl, ...rest } = shared.config;
-    const config: BuildConfig = { ...rest, rotation: apl ? aplToRotation(apl) : { version: 2, prepull: [], priority: [] } };
+    // A shared APL of no rules is the "None" rotation; no APL, the preset's.
+    const rotation = apl ? aplToRotation(apl) : EMPTY_ROTATION;
+    const config: BuildConfig = { ...rest, rotation: apl && rotationIsEmpty(rotation) ? NO_ROTATION : rotation };
     return {
       ...blankTab(),
       config,

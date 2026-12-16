@@ -28,6 +28,15 @@ export function baselineRun(config: BuildConfig): SimRunSummary {
   };
 }
 
+/**
+ * A run's title and the changes listed under it. Runs saved before changes
+ * were listed joined up to three in the label ("A · B · C"): those split.
+ */
+export function runChanges(run: SimRunSummary): { title: string; changes: string[] } {
+  const changes = run.changes ?? (run.label.includes(' · ') ? run.label.split(' · ').map(c => c.charAt(0).toUpperCase() + c.slice(1)) : []);
+  return { title: changes.length > 1 && !run.changes ? `${changes.length} changes` : run.label || 'Simulation', changes: changes.length > 1 ? changes : [] };
+}
+
 /** Whether two configs simulate the same setup (rule ids and field order aside). */
 export function sameSetup(a: BuildConfig, b: BuildConfig): boolean {
   const key = (c: BuildConfig) => {
@@ -36,12 +45,14 @@ export function sameSetup(a: BuildConfig, b: BuildConfig): boolean {
       c.gear.map(e => (e ? [e.id, e.enchant ?? 0] : null)),
       c.talents,
       c.race,
+      [c.profession1 ?? '', c.profession2 ?? ''].sort(),
       c.classId,
       specOf(c)?.key,
       simSettingsOf(c),
       c.rotationKey ?? '',
       rot.prepull.map(p => [p.action, p.doAt]),
       rot.priority.map(r => [r.action, r.condition]),
+      !!rot.none,
     ]);
   };
   return key(a) === key(b);

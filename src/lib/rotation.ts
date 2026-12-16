@@ -31,9 +31,13 @@ export interface Rotation {
   groups?: Array<Record<string, any>>;
   /** The APL's other top-level fields (valueVariables…), passed through. */
   extra?: Record<string, any>;
+  /** Picked "None": no rules at all, rather than the preset's (see rotationIsEmpty). */
+  none?: true;
 }
 
 export const EMPTY_ROTATION: Rotation = { version: 2, prepull: [], priority: [] };
+/** The "None" preset: a rotation of no rules, which the sim runs as such. */
+export const NO_ROTATION: Rotation = { version: 2, prepull: [], priority: [], none: true };
 
 let seq = 0;
 export function newRuleId(): string {
@@ -213,9 +217,9 @@ export function rotationToApl(rot: Rotation): AplJson {
   };
 }
 
-// A rotation with no user rules falls back to its preset.
+// A rotation with no user rules falls back to its preset, unless it's "None".
 export function rotationIsEmpty(rot: Rotation | null | undefined): boolean {
-  return !rot || (!rot.prepull.length && !rot.priority.length);
+  return !rot || (!rot.none && !rot.prepull.length && !rot.priority.length);
 }
 
 export const castAction = (ref: { spellId?: number; itemId?: number }): AplAction => ({ castSpell: { spellId: ref } });

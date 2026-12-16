@@ -10,6 +10,7 @@ import {
   ChevronUp as ChevronUpNode,
   Clock as ClockNode,
   Download as DownloadNode,
+  ExternalLink as ExternalLinkNode,
   Info as InfoNode,
   Link as LinkNode,
   Pencil as PencilNode,
@@ -46,6 +47,7 @@ export const ChevronDown = icon(ChevronDownNode);
 export const ChevronUp = icon(ChevronUpNode);
 export const Clock = icon(ClockNode);
 export const Download = icon(DownloadNode);
+export const ExternalLink = icon(ExternalLinkNode);
 export const Info = icon(InfoNode);
 export const Link = icon(LinkNode);
 export const Pencil = icon(PencilNode);

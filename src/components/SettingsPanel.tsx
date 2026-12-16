@@ -2,21 +2,26 @@
 // controls the upstream sim exposes, feeding SimSettings on the build.
 
 import { component$, Slot, useContext, useSignal, type QRL } from '@qwik.dev/core';
-import type { SimSettings } from '~/lib/types';
-import { specSettings } from '~/lib/types';
+import type { BuildConfig, SimSettings } from '~/lib/types';
+import { CLASS_RACES, PROFESSIONS, RACES, raceKey, specSettings } from '~/lib/types';
 import type { SpecInfo } from '~/lib/specs';
-import { consumableSummary, consumablesOfType, itemIconUrl, type Consumable } from '~/lib/wowDb';
+import { consumableSummary, consumablesOfType, itemIconUrl, spellIconUrl, type Consumable } from '~/lib/wowDb';
 import { PresetMenu, type MenuOption } from './PresetMenu';
 import { ItemDbContext } from '~/lib/workspace';
 import { formatFightLength } from '~/lib/runs';
 import { consumableIds } from '~/lib/simRequest';
 import { ChevronDown, Settings2 } from './icons';
 
+type Character = Pick<BuildConfig, 'race' | 'classId' | 'profession1' | 'profession2'>;
+
 interface Props {
   settings: SimSettings;
   /** The spec simulated: its defaults, and which consumables it has use for. */
   spec?: SpecInfo;
   onChange$: QRL<(s: SimSettings) => void>;
+  /** Race and professions: they change racials, profession bonuses and which items fit. */
+  character: Character;
+  onCharacter$: QRL<(patch: Partial<Character>) => void>;
 }
 
 const FIELD = 'mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 text-xs text-slate-100 outline-hidden focus:border-sky-500';
@@ -221,10 +226,91 @@ const DEBUFF_OPTS: BuffOption[] = [
   { key: 'vindication', label: 'Vindication' },
 ];
 
+// The game's icons for the races and professions. Forever's two Skyborne
+// races have no race portrait; they show their own racial ability's icon
+// (Read Leyline, Skysight: wowsims' sim/core/racials.go).
+const RACE_ICONS: Record<string, string> = {
+  Human: 'race_human_male',
+  Dwarf: 'race_dwarf_male',
+  'Night Elf': 'race_nightelf_male',
+  Gnome: 'race_gnome_male',
+  Orc: 'race_orc_male',
+  Undead: 'race_scourge_male',
+  Tauren: 'race_tauren_male',
+  Troll: 'race_troll_male',
+  'High Order Skyborne': 'ability_mage_incantersabsorbtion',
+  'Windshaper Skyborne': 'ability_skyreach_lens_flare',
+};
+const PROFESSION_ICONS: Record<string, string> = {
+  Alchemy: 'trade_alchemy',
+  Blacksmithing: 'trade_blacksmithing',
+  Enchanting: 'trade_engraving',
+  Engineering: 'trade_engineering',
+  Herbalism: 'trade_herbalism',
+  Inscription: 'inv_inscription_tradeskill01',
+  Leatherworking: 'trade_leatherworking',
+  Mining: 'trade_mining',
+  Skinning: 'inv_misc_pelt_wolf_01',
+  Tailoring: 'trade_tailoring',
+};
+// The professions menus' "None".
+const NO_PROFESSION = 'none';
+
+const iconOf = (icons: Record<string, string>, name: string) => (icons[name] ? { icon: spellIconUrl(icons[name]) } : {});
+
+// Race and professions, for min/maxing: another race's racials, a
+// profession's bonuses. Open by default, so it's easy to find.
+const CharacterGroup = component$<{ character: Character; onCharacter$: QRL<(patch: Partial<Character>) => void> }>(({ character, onCharacter$ }) => {
+  const { race, classId, profession1 = '', profession2 = '' } = character;
+  const allowed = CLASS_RACES[classId] ?? RACES.map(r => r.name);
+  // The current race always shows, even one the list doesn't have for the class.
+  const current = RACES.find(r => raceKey(r.name) === raceKey(race))?.name ?? race;
+  const races: MenuOption[] = RACES.filter(r => allowed.includes(r.name) || r.name === current).map(r => ({
+    key: r.name,
+    label: r.name,
+    group: r.faction === 1 ? 'Alliance' : 'Horde',
+    ...iconOf(RACE_ICONS, r.name),
+  }));
+  if (current && !races.some(r => r.key === current)) races.unshift({ key: current, label: current });
+  const professions = [profession1, profession2].filter(Boolean).join(', ');
+  return (
+    <Group title="Character" summary={[current, professions].filter(Boolean).join(' · ')} defaultOpen>
+      <div class="grid grid-cols-2 gap-3">
+        <div class="col-span-2 block text-xs text-slate-400">
+          Race
+          <PresetMenu title="Race" variant="field" searchable none="Pick a race" options={races} activeKey={current} onPick$={key => onCharacter$({ race: key })} />
+        </div>
+        {(['profession1', 'profession2'] as const).map((field, i) => {
+          const value = field === 'profession1' ? profession1 : profession2;
+          const other = field === 'profession1' ? profession2 : profession1;
+          return (
+            <div key={field} class="block text-xs text-slate-400">
+              Profession {i + 1}
+              <PresetMenu
+                title={`Profession ${i + 1}`}
+                variant="field"
+                searchable
+                none="None"
+                // The other profession isn't offered twice.
+                options={[
+                  { key: NO_PROFESSION, label: 'None' },
+                  ...PROFESSIONS.filter(p => p !== other).map(p => ({ key: p, label: p, ...iconOf(PROFESSION_ICONS, p) })),
+                ]}
+                activeKey={value || NO_PROFESSION}
+                onPick$={key => onCharacter$({ [field]: key === NO_PROFESSION ? undefined : key })}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </Group>
+  );
+});
+
 const buffSummary = (rec: Record<string, boolean | number>) =>
   String(Object.values(rec).filter(v => v === true || (typeof v === 'number' && v > 0)).length);
 
-export const SettingsPanel = component$<Props>(({ settings, spec, onChange$ }) => {
+export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, character, onCharacter$ }) => {
   const db = useContext(ItemDbContext);
   const consumables = (...types: number[]) =>
     db.value ? types.flatMap(t => consumablesOfType(db.value!, t)).sort((a, b) => a.name.localeCompare(b.name)) : [];
@@ -245,6 +331,8 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$ }) =
         <Settings2 class="h-4 w-4 text-emerald-400" />
         <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Settings</h3>
       </div>
+
+      <CharacterGroup character={character} onCharacter$={onCharacter$} />
 
       <Group
         title="Encounter"

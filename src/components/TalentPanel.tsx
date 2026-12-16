@@ -20,6 +20,8 @@ import { specOf, specsOfClass } from '~/lib/specs';
 import { normalizeRotation, rotationIsEmpty } from '~/lib/rotation';
 import { TalentPresetSelect } from './PresetBar';
 import { PresetSkeleton, TalentsSkeleton } from './Skeletons';
+import { wowheadUrl } from '~/lib/wowhead';
+import { ExternalLink } from './icons';
 
 interface TalentPanelProps {
   config: BuildConfig;
@@ -117,7 +119,9 @@ const TalentNode = component$<{
     >
       <button
         onClick$={e => {
-          if (matchMedia('(pointer: coarse)').matches) sheet.value = true;
+          // ⌘/Ctrl-click: its Wowhead page, as with any link.
+          if (e.metaKey || e.ctrlKey) window.open(wowheadUrl('spell', talent.spellId), '_blank', 'noreferrer');
+          else if (matchMedia('(pointer: coarse)').matches) sheet.value = true;
           else onClick$(e.shiftKey ? 99 : 1);
         }}
         onContextMenu$={() => onClick$(-1)}
@@ -164,7 +168,7 @@ const TalentNode = component$<{
         class="pointer-events-none fixed z-50 hidden w-64 rounded-lg border border-sky-900 bg-slate-950/95 p-2.5 text-left shadow-2xl group-hover:block"
       >
         <TalentInfo talent={talent} rank={rank} lockReason={lockReason} />
-        <div class="mt-1.5 border-t border-slate-800 pt-1 text-[10px] text-slate-500">Click to learn · right-click to unlearn · shift-click for max</div>
+        <div class="mt-1.5 border-t border-slate-800 pt-1 text-[10px] text-slate-500">Click to learn · right-click to unlearn · shift-click for max · ⌘/Ctrl-click for Wowhead</div>
       </div>
 
       {sheet.value && (
@@ -176,6 +180,15 @@ const TalentNode = component$<{
             stoppropagation:click
           >
             <TalentInfo talent={talent} rank={rank} lockReason={lockReason} />
+            <a
+              href={wowheadUrl('spell', talent.spellId)}
+              target="_blank"
+              rel="noreferrer"
+              class="mt-2 inline-flex items-center gap-1 text-xs text-sky-400 hover:text-sky-300"
+            >
+              More on Wowhead
+              <ExternalLink class="h-3 w-3" />
+            </a>
             <div class="mt-4 grid grid-cols-4 gap-2 text-sm">
               <button onClick$={() => onClick$(-1)} disabled={rank === 0} class="rounded-lg border border-slate-700 py-2.5 text-slate-200 disabled:opacity-30">
                 Unlearn

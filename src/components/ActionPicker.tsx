@@ -7,6 +7,7 @@
 import { $, component$, createContextId, useComputed$, useContext, useSignal, useVisibleTask$, type QRL, type Signal } from '@qwik.dev/core';
 import type { CharacterMeta, MetaAction } from '~/lib/simEngine';
 import { itemIconFor, itemName, spellIconUrl, type ItemDb } from '~/lib/wowDb';
+import { ItemDbContext } from '~/lib/workspace';
 import { ChevronDown } from './icons';
 
 export interface SpellRef {
@@ -234,6 +235,7 @@ export const ActionPicker = component$<{
   onClose$?: QRL<() => void>;
 }>(({ kind, value, side = 'me', placeholder, fallbackName, startOpen = false, variant = 'field', onChange$, onClose$ }) => {
   const lists = useContext(PickListsContext);
+  const db = useContext(ItemDbContext);
   const open = useSignal(startOpen);
   const groups = (kind === 'aura' ? lists.value?.auras : lists.value?.actions) ?? [];
 
@@ -245,6 +247,11 @@ export const ActionPicker = component$<{
   const hasValue = value?.spellId !== undefined || value?.itemId !== undefined;
   const ranks = current && current.ranks.length > 1 ? current.ranks : null;
   const label = current?.label ?? (hasValue ? (fallbackName ?? (value?.itemId !== undefined ? `Item #${value.itemId}` : `Spell #${value?.spellId}`)) : placeholder);
+  // A spell the character doesn't have (another race's racial, a missing
+  // talent) isn't in the lists; its icon still comes from the database.
+  const dbSpell = !current && value?.spellId !== undefined ? db.value?.spellIconsById.get(value.spellId) : undefined;
+  const icon =
+    current?.icon ?? (!current && value?.itemId !== undefined && db.value ? itemIconFor(db.value, value.itemId) : dbSpell ? spellIconUrl(dbSpell.icon) : undefined);
 
   const close = $(async () => {
     open.value = false;
@@ -273,7 +280,7 @@ export const ActionPicker = component$<{
             open.value ? 'border-sky-500' : 'border-slate-700'
           } ${hasValue ? 'text-slate-100' : 'text-slate-400'}`}
         >
-          {hasValue && <OptionIcon src={current?.icon} size={18} />}
+          {hasValue && <OptionIcon src={icon} size={18} />}
           <span class="truncate">{label}</span>
           {kind === 'aura' && current && <span class="shrink-0 text-[10px] text-slate-500">{side === 'target' ? 'on target' : 'on you'}</span>}
           <ChevronDown class="h-3 w-3 shrink-0 text-slate-500" />

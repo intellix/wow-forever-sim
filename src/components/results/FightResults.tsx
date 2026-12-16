@@ -13,6 +13,7 @@ import { ChartBar } from '../icons';
 import { clock, fmt, pct, schoolColor, schoolName, useRefNames, type Ref } from './names';
 import { FightTimeline } from './FightTimeline';
 import { CombatLog } from './CombatLog';
+import { refWowheadUrl } from '~/lib/wowhead';
 
 type Sort = { key: string; desc: boolean };
 interface Col {
@@ -53,12 +54,19 @@ function sortRows<T extends Record<string, any>>(rows: T[], sort: Sort): T[] {
 
 const dash = (v: number | null | undefined, f: (n: number) => string) => (v === null || v === undefined || !isFinite(v) ? '—' : f(v));
 
-// Name cell: icon + name, colored by nothing — identity is the name.
-const NameCell = ({ src, name, sub }: { src?: string; name: string; sub?: string }) => (
+// Name cell: icon + name, colored by nothing — identity is the name. The
+// name opens the spell's or item's Wowhead page, when it has one.
+const NameCell = ({ src, name, sub, href }: { src?: string; name: string; sub?: string; href?: string }) => (
   <td class="px-2 py-1.5">
     <span class="flex items-center gap-2">
       {src ? <img src={src} alt="" width={18} height={18} class="h-[18px] w-[18px] shrink-0 rounded-[3px]" /> : <span class="h-[18px] w-[18px] shrink-0 rounded-[3px] border border-dashed border-slate-700" />}
-      <span class="truncate text-slate-200">{name}</span>
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer" class="truncate text-slate-200 hover:text-sky-300 hover:underline" title={`${name} on Wowhead`}>
+          {name}
+        </a>
+      ) : (
+        <span class="truncate text-slate-200">{name}</span>
+      )}
       {sub && <span class="shrink-0 text-[10px] text-slate-500">{sub}</span>}
     </span>
   </td>
@@ -195,7 +203,7 @@ const DamageTable = component$<{ result: SimResult; duration: number }>(({ resul
       <tbody>
         {sortRows(rows, sort.value).map(r => (
           <tr key={r.key} class="border-t border-slate-800" title={r.school ? schoolName(r.school) : undefined}>
-            <NameCell src={icon(r.ref)} name={r.name} sub={r.pet} />
+            <NameCell src={icon(r.ref)} name={r.name} sub={r.pet} href={refWowheadUrl(r.ref)} />
             <td class="w-40 px-2 py-1.5 text-right tabular-nums text-slate-300">
               {fmt(r.damage)} <span class="text-[10px] text-slate-500">{pct(r.share)}</span>
               <ShareBar share={r.share / maxShare} color={schoolColor(r.school)} />
@@ -247,7 +255,7 @@ const CastsTable = component$<{ result: SimResult; duration: number }>(({ result
       <tbody>
         {sortRows(rows, sort.value).map(r => (
           <tr key={r.key} class="border-t border-slate-800">
-            <NameCell src={icon(r.ref)} name={r.name} sub={r.pet} />
+            <NameCell src={icon(r.ref)} name={r.name} sub={r.pet} href={refWowheadUrl(r.ref)} />
             <td class="px-2 py-1.5 text-right tabular-nums text-slate-300">{fmt(r.casts, 1)}</td>
             <td class="px-2 py-1.5 text-right tabular-nums text-slate-300">{fmt(r.cpm, 1)}</td>
             <td class="px-2 py-1.5 text-right tabular-nums text-slate-300">{dash(r.castTime, n => (n ? `${fmt(n, 2)}s` : 'instant'))}</td>
@@ -308,7 +316,7 @@ const AuraTable = component$<{ auras: AuraRow[]; duration: number }>(({ auras, d
       <tbody>
         {sortRows(rows, sort.value).map(r => (
           <tr key={r.key} class="border-t border-slate-800">
-            <NameCell src={icon(r.ref)} name={r.name} />
+            <NameCell src={icon(r.ref)} name={r.name} href={refWowheadUrl(r.ref)} />
             <td class="w-40 px-2 py-1.5 text-right tabular-nums text-slate-300">
               {pct(r.uptime)}
               <ShareBar share={r.uptime} color="#3987e5" />
@@ -383,7 +391,7 @@ const ResourceTable = component$<{ result: SimResult; duration: number }>(({ res
       <tbody>
         {sortRows(rows, sort).map(r => (
           <tr key={r.key} class="border-t border-slate-800">
-            <NameCell src={icon(r.ref)} name={r.name} />
+            <NameCell src={icon(r.ref)} name={r.name} href={refWowheadUrl(r.ref)} />
             <td class="px-2 py-1.5 text-right tabular-nums text-slate-300">{fmt(r.events, 1)}</td>
             <td class="w-40 px-2 py-1.5 text-right tabular-nums text-slate-300">
               {fmt(r.amount)}

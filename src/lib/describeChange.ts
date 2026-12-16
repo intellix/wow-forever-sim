@@ -3,16 +3,17 @@
 // consumables and rotation.
 
 import type { BuildConfig, SimRunSummary } from './types';
-import { simSettingsOf } from './types';
+import { raceKey, simSettingsOf } from './types';
 import { normalizeRotation } from './rotation';
 import { formatFightLength } from './runs';
 import { consumableIds, rotationKeyOf } from './simRequest';
 import { specOf } from './specs';
 import { getItemDb, loadItems } from './wowDb';
 
-export async function describeChange(config: BuildConfig, runs: SimRunSummary[]): Promise<string> {
+/** A run's title and its changes since the last run: "3 changes" over a list of the three. */
+export async function describeChange(config: BuildConfig, runs: SimRunSummary[]): Promise<{ label: string; changes: string[] }> {
   const last = runs[runs.length - 1];
-  if (!last) return 'Baseline';
+  if (!last) return { label: 'Baseline', changes: [] };
 
   const { itemsById, enchantsById } = await getItemDb();
   await loadItems([...config.gear, ...(last.config.gear ?? [])].flatMap(e => (e?.id ? [e.id] : [])));
@@ -34,6 +35,9 @@ export async function describeChange(config: BuildConfig, runs: SimRunSummary[])
     }
   });
   if (config.talents !== last.config.talents) changes.push('talent respec');
+  if (raceKey(config.race) !== raceKey(last.config.race)) changes.push(`race ${last.config.race || 'none'} → ${config.race}`);
+  const professions = (c: BuildConfig) => [c.profession1, c.profession2].filter(Boolean).sort().join(', ') || 'none';
+  if (professions(config) !== professions(last.config)) changes.push(`professions ${professions(last.config)} → ${professions(config)}`);
   const [spec, lastSpec] = [specOf(config), specOf(last.config)];
   if (spec?.key !== lastSpec?.key) changes.unshift(`${lastSpec?.name ?? 'spec'} → ${spec?.name ?? 'spec'}`);
 
@@ -59,9 +63,12 @@ export async function describeChange(config: BuildConfig, runs: SimRunSummary[])
   // Rule ids are regenerated on load, so compare what the engine would run.
   const rotationOf = async (c: BuildConfig) => {
     const r = normalizeRotation(c.rotation);
-    return [await rotationKeyOf(c), r.prepull.map(p => [p.action, p.doAt]), r.priority.map(x => [x.action, x.condition]), r.groups, r.extra];
+    return [await rotationKeyOf(c), r.prepull.map(p => [p.action, p.doAt]), r.priority.map(x => [x.action, x.condition]), r.groups, r.extra, !!r.none];
   };
   if (!same(await rotationOf(config), await rotationOf(last.config))) changes.push('rotation changed');
 
-  return changes.length ? changes.slice(0, 3).join(' · ') : 'Re-run (no changes)';
+  const label = !changes.length ? 'Re-run (no changes)' : changes.length === 1 ? capitalize(changes[0]) : `${changes.length} changes`;
+  return { label, changes: changes.map(capitalize) };
 }
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
