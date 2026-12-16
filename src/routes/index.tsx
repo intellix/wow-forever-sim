@@ -244,12 +244,18 @@ export default component$(() => {
     <div class="min-h-screen bg-slate-900 text-slate-100">
       <AppHeader />
 
-      {!ws.restored ? (
-        /* This browser's tabs are on their way: the planner's shape meanwhile. */
-        <PageSkeleton />
-      ) : !activeTab ? (
+      {/* Until this browser's tabs are known, the server sends both the homepage
+          and the planner's skeleton, and a script in the head shows the right
+          one before anything paints (src/lib/layoutMemory.ts): so the homepage
+          is there at once, and stays the same element once the tabs are known. */}
+      {!ws.restored && (
+        <div class="gf-if-planner">
+          <PageSkeleton />
+        </div>
+      )}
+      {(!ws.restored || !activeTab) && (
         /* Nothing open yet: what this is, then import or start from a class. */
-        <div class="mx-auto max-w-5xl px-4 py-5 motion-safe:animate-fade-in sm:py-6">
+        <div class={`mx-auto max-w-5xl px-4 py-5 sm:py-6 ${ws.restored ? '' : 'gf-if-home'}`}>
           {/* Stacked on a phone; side by side on a wide screen, to leave room for all the classes. */}
           <div class="text-center lg:flex lg:items-center lg:justify-center lg:gap-8 lg:text-left">
             <Logo
@@ -282,7 +288,8 @@ export default component$(() => {
           <h2 class="mb-2.5 mt-5 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
           <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(), config })} />
         </div>
-      ) : (
+      )}
+      {ws.restored && activeTab && (
         <main class="mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Left column: build editing */}
           <div class="space-y-6">

@@ -30,7 +30,10 @@ export function rememberLayout() {
 }
 
 /**
- * Runs inline in the head, before the body paints: the remembered heights as
- * --sk-<section> variables, and the results row shown when there was one.
+ * Runs inline in the head, before the body paints. Whether this visit opens
+ * the planner (a character or share link, or tabs saved in this browser):
+ * the gf-planner class, which shows the planner's skeleton rather than the
+ * homepage (global.css). Then the remembered heights as --sk-<section>
+ * variables, and the results row shown when there was one.
  */
-export const LAYOUT_SCRIPT = `try{var l=JSON.parse(localStorage.getItem('${KEY}')||'{}')[innerWidth>=1024?'wide':'narrow'];if(l){var s=document.documentElement.style;for(var k in l)s.setProperty('--sk-'+k,l[k]+'px');if(l.results)s.setProperty('--sk-results-display','block')}}catch(e){}`;
+export const LAYOUT_SCRIPT = `try{var w=localStorage.getItem('guildforge.workspace.v1')||'';if(location.pathname!=='/'||/[#&]build=/.test(location.hash)||/"tabs":\\[\\{/.test(w))document.documentElement.classList.add('gf-planner')}catch(e){document.documentElement.classList.add('gf-planner')}try{var l=JSON.parse(localStorage.getItem('${KEY}')||'{}')[innerWidth>=1024?'wide':'narrow'];if(l){var s=document.documentElement.style;for(var k in l)s.setProperty('--sk-'+k,l[k]+'px');if(l.results)s.setProperty('--sk-results-display','block')}}catch(e){}`;

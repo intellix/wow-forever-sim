@@ -78,7 +78,7 @@ export const AppHeader = component$(() => {
         >
           {/* Until this browser's tabs are restored: one placeholder pill, so
               the row only grows as they arrive, never shrinks. */}
-          {!ws.restored && <span class="h-7 w-36 animate-pulse rounded-full bg-slate-800/80" />}
+          {!ws.restored && <span class="gf-if-planner h-7 w-36 animate-pulse rounded-full bg-slate-800/80" />}
           {ws.tabs.map((t) => (
             <span
               key={t.key}
