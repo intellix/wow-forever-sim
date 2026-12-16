@@ -67,6 +67,8 @@ export const CommandPalette = component$(() => {
   const db = useContext(ItemDbContext);
   const query = useSignal('');
   const items = useSignal<WowItem[]>([]);
+  // The stats searched for ("hit"), to show how much of them each item gives.
+  const itemStats = useSignal<string[]>([]);
   const filters = useSignal<ItemFilters | null>(null);
   const sort = useSignal<ItemSort>('ilvl');
   const recent = useSignal<KnownCharacter[]>([]);
@@ -103,7 +105,10 @@ export const CommandPalette = component$(() => {
       return;
     }
     const r = await searchItems({ classId: t.config.classId, faction: raceFaction(t.config.race), query: q, filters: f, sort: s, limit: 25 });
-    if (alive) items.value = r.items;
+    if (alive) {
+      items.value = r.items;
+      itemStats.value = r.stats;
+    }
   });
 
   const q = query.value.trim();
@@ -246,8 +251,17 @@ export const CommandPalette = component$(() => {
                       <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                         <ItemIcon item={row.item} size={28} />
                         <span class="min-w-0 flex-1">
-                          <span class="block truncate text-sm font-medium" style={{ color: QUALITY_COLORS[row.item.quality] ?? '#9d9d97' }}>
-                            {row.item.name}
+                          <span class="flex min-w-0 items-baseline gap-2">
+                            <span class="truncate text-sm font-medium" style={{ color: QUALITY_COLORS[row.item.quality] ?? '#9d9d97' }}>
+                              {row.item.name}
+                            </span>
+                            {itemStats.value.map(st =>
+                              row.item.stats[st] ? (
+                                <span key={st} class="shrink-0 text-[11px] font-medium tabular-nums text-amber-300">
+                                  +{Math.round(row.item.stats[st])} {st}
+                                </span>
+                              ) : null,
+                            )}
                           </span>
                           <span class="block truncate text-[11px] text-slate-500">
                             {SLOT_LABELS[SLOTS[target]]}

@@ -436,12 +436,61 @@ const RACE_FACTIONS: Record<string, number> = {
 /** A race's faction (1 Alliance, 2 Horde), from the Armory's race name. */
 export const raceFaction = (race: string): number | undefined => RACE_FACTIONS[race.replace(/[\s'-]/g, '')];
 
-/** Items for a slot that pass the filters, best first by `sort`, and how many passed in all. */
-export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem[]; total: number }> {
+// Words the search reads as stats ("hit", "int"…), besides each stat's own name.
+const STAT_WORDS: Record<string, string[]> = {
+  hit: ['Hit Rating'],
+  crit: ['Crit Rating'],
+  haste: ['Haste Rating'],
+  int: ['Intellect'],
+  agi: ['Agility'],
+  str: ['Strength'],
+  sta: ['Stamina'],
+  stam: ['Stamina'],
+  spi: ['Spirit'],
+  ap: ['Attack Power'],
+  rap: ['Ranged Attack Power'],
+  sp: ['Spell Damage'],
+  'spell power': ['Spell Damage'],
+  spellpower: ['Spell Damage'],
+  dmg: ['Spell Damage'],
+  healing: ['Healing Power'],
+  heal: ['Healing Power'],
+  mp5: ['MP5'],
+  def: ['Defense Rating'],
+  pen: ['Spell Piercing', 'Armor Penetration'],
+  arp: ['Armor Penetration'],
+  exp: ['Expertise Rating'],
+};
+
+/** The stats a search word (or the whole search) stands for: "hit" → Hit Rating. */
+export function statsForWord(word: string): string[] {
+  const w = word.toLowerCase().trim();
+  if (!w) return [];
+  if (STAT_WORDS[w]) return STAT_WORDS[w];
+  const names = Object.values(STAT_NAMES);
+  // A stat's own name ("intellect", "hit rating"), or the start of a word of it ("stamin").
+  const exact = names.filter(n => n.toLowerCase() === w);
+  if (exact.length) return exact;
+  return w.length >= 3 ? names.filter(n => n.toLowerCase().split(' ')[0] === w || n.toLowerCase().startsWith(w)) : [];
+}
+
+/**
+ * Items for a slot that pass the filters, best first by `sort`, and how many
+ * passed in all. Each word of the query matches the name, or a stat the item
+ * has ("hit cloak"), which `stats` names; a query that's all stats orders
+ * by how much of them.
+ */
+export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem[]; total: number; stats: string[] }> {
   // The slot's item type, or every type with a gear slot.
   const types = opts.slotIndex !== undefined ? [SLOT_ITEM_TYPES[opts.slotIndex]] : [...new Set(SLOT_ITEM_TYPES)];
   const candidates = (await Promise.all(types.map(loadItemType))).flat();
   const q = opts.query?.trim().toLowerCase() ?? '';
+  // The whole query as a stat ("spell power"), else word by word.
+  const whole = q.includes(' ') ? statsForWord(q) : [];
+  const words = whole.length ? [{ text: q, stats: whole }] : q.split(/\s+/).filter(Boolean).map(text => ({ text, stats: statsForWord(text) }));
+  // The stats searched for (shown with each item); ordered by, when the query is all stats.
+  const mentioned = [...new Set(words.flatMap(w => w.stats))];
+  const queryStats = words.every(w => w.stats.length) ? mentioned : [];
   const f = opts.filters ?? DEFAULT_ITEM_FILTERS;
   const sources = new Set(f.sources);
   const hiddenRaids = new Set(f.hiddenRaids);
@@ -452,7 +501,8 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
     if (opts.slotIndex !== undefined ? !slotAcceptsItem(opts.slotIndex, item) : !slotsForItem(item).length) continue;
     if (opts.classId && item.classAllowlist && !item.classAllowlist.includes(opts.classId)) continue;
     if (maxArmor && ARMOR_ITEM_TYPES.has(item.type) && item.armorType > maxArmor) continue;
-    if (q && !item.name.toLowerCase().includes(q)) continue;
+    const name = item.name.toLowerCase();
+    if (q && !words.every(w => name.includes(w.text) || w.stats.some(st => (item.stats[st] ?? 0) > 0))) continue;
     if (f.minIlvl !== null && item.ilvl < f.minIlvl) continue;
     if (f.maxIlvl !== null && item.ilvl > f.maxIlvl) continue;
     if (f.maxReqLvl !== null && (item.reqLvl ?? 0) > f.maxReqLvl) continue;
@@ -463,8 +513,12 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
     out.push(item);
   }
   const sort = opts.sort ?? 'ilvl';
+  // A stat search, in the default order: the most of those stats first.
+  const amount = (i: WowItem) => queryStats.reduce((sum, st) => sum + (i.stats[st] ?? 0), 0);
   out.sort((a, b) =>
-    sort === 'name'
+    queryStats.length && sort === 'ilvl'
+      ? amount(b) - amount(a) || b.ilvl - a.ilvl
+      : sort === 'name'
       ? a.name.localeCompare(b.name)
       : sort === 'quality'
         ? b.quality - a.quality || b.ilvl - a.ilvl
@@ -472,7 +526,7 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
           ? (b.reqLvl ?? 0) - (a.reqLvl ?? 0) || b.ilvl - a.ilvl
           : b.ilvl - a.ilvl || b.quality - a.quality || a.name.localeCompare(b.name),
   );
-  return { items: out.slice(0, opts.limit ?? 40), total: out.length };
+  return { items: out.slice(0, opts.limit ?? 40), total: out.length, stats: mentioned };
 }
 
 /** The raids items drop in, by name. */

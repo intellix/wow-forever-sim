@@ -309,7 +309,7 @@ export const ItemPicker = component$<{
   const loaded = useSignal(false);
   const showFilters = useSignal(false);
   const limit = useSignal(PAGE);
-  const results = useSignal<{ items: WowItem[]; total: number } | null>(null);
+  const results = useSignal<{ items: WowItem[]; total: number; stats: string[] } | null>(null);
   const inputRef = useSignal<HTMLInputElement>();
 
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
@@ -348,7 +348,7 @@ export const ItemPicker = component$<{
             ref={inputRef}
             bind:value={query}
             onInput$={() => (limit.value = PAGE)}
-            placeholder={`Search ${label}...`}
+            placeholder={`Search ${label}, or a stat (hit, crit…)`}
             class="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-gray-400"
           />
           <select
@@ -378,8 +378,18 @@ export const ItemPicker = component$<{
                 <button onClick$={() => onPick$(item)} class="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 text-left">
                   <ItemIcon item={item} size={28} />
                   <span class="min-w-0 flex-1">
-                    <span class="block truncate text-xs font-medium" style={{ color: QUALITY_COLORS[item.quality] ?? '#9d9d97' }}>
-                      {item.name}
+                    <span class="flex min-w-0 items-baseline gap-2">
+                      <span class="truncate text-xs font-medium" style={{ color: QUALITY_COLORS[item.quality] ?? '#9d9d97' }}>
+                        {item.name}
+                      </span>
+                      {/* Searched for a stat ("hit"): how much of it the item gives. */}
+                      {r.stats.map(st =>
+                        item.stats[st] ? (
+                          <span key={st} class="shrink-0 text-[11px] font-medium tabular-nums text-amber-300">
+                            +{Math.round(item.stats[st])} {st}
+                          </span>
+                        ) : null,
+                      )}
                     </span>
                     <span class="block truncate text-[10px] text-slate-500">
                       {item.sources.length ? item.sources.map(s => s.label).join(' / ') : 'Source unknown'}
