@@ -1,5 +1,6 @@
 import { component$, useContext, useSignal } from "@qwik.dev/core";
 import { copyShareLink } from "~/lib/localStore";
+import { beforeSwitch } from "~/lib/scrollAnchor";
 import { buildIcon } from "~/lib/specs";
 import { spellIconUrl } from "~/lib/wowDb";
 import {
@@ -13,14 +14,15 @@ import {
 import { Check, Download, Link, Search, X } from "./icons";
 import Logo from "~/media/logo.png?jsx";
 
-// Brand, search and Share on top; the open-character tabs on their own row below.
+// Brand, search and Share on top; the open-character tabs on their own row
+// below. Sticky: both stay in view as the page scrolls.
 export const AppHeader = component$(() => {
   const ws = useContext(WorkspaceContext);
   const activeTab = activeTabOf(ws);
   const copied = useSignal(false);
 
   return (
-    <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm">
+    <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm">
       <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:gap-4">
         <div class="flex shrink-0 items-center gap-1">
           <Logo alt="" class="h-10 w-10" sizes="40px" loading="eager" />
@@ -97,7 +99,11 @@ export const AppHeader = component$(() => {
               }`}
             >
               <button
-                onClick$={() => (ws.activeKey = t.key)}
+                onClick$={() => {
+                  if (t.key === ws.activeKey) return;
+                  beforeSwitch();
+                  ws.activeKey = t.key;
+                }}
                 class={`flex min-w-0 items-center gap-1.5 py-1 pr-1 ${buildIcon(t.config) ? "pl-1" : "pl-3.5"}`}
                 title={`${tabTitle(t)}${buildIcon(t.config)?.name ? ` · ${buildIcon(t.config)!.name}` : ""}`}
               >

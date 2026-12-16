@@ -15,6 +15,18 @@
 }
 
 @layer base {
+  html {
+    /* In-page links (#fight-results) land below the sticky header. */
+    scroll-padding-top: 8rem;
+    /* A dark site: the browser's own scrollbars and controls are dark too,
+       not light ones flashing up over the page. */
+    color-scheme: dark;
+  }
+  /* Scrollbars in the page's slate, on a clear track. */
+  * {
+    scrollbar-color: rgb(71 85 105 / 0.7) transparent;
+  }
+
   /* Tailwind 4 dropped the pointer cursor on buttons; keep v3's behavior. */
   button:not(:disabled),
   [role='button']:not(:disabled) {

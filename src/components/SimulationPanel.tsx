@@ -91,7 +91,7 @@ export const SimulationPanel = component$(() => {
   const dpsDelta = !busy && headlineDps !== null && compareTo ? headlineDps - compareTo.dps : null;
 
   return (
-    <section class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5">
+    <section data-scroll-anchor="simulation" class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5">
       <div class="mb-3 flex items-center gap-2">
         <Sparkles class="h-4 w-4 text-amber-400" />
         <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Simulation</h3>

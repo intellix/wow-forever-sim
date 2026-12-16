@@ -25,6 +25,7 @@ import {
   type WorkspaceState,
 } from '~/lib/workspace';
 import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore';
+import { restoreScroll } from '~/lib/scrollAnchor';
 import { AppHeader } from '~/components/AppHeader';
 import { GearPanel } from '~/components/GearPanel';
 import { StartBlankDialog } from '~/components/StartBlankDialog';
@@ -176,6 +177,17 @@ export default component$(() => {
     window.history.replaceState(window.history.state, '', `/${link}/${window.location.search}`);
   });
 
+  // Switching characters keeps your place: the section at the top of the
+  // view stays put, to compare two characters' talents or fights.
+  const shownKey = useSignal<string | null>(null);
+  // eslint-disable-next-line qwik/no-use-visible-task -- the page's scroll position
+  useVisibleTask$(({ track }) => {
+    const key = track(() => ws.activeKey);
+    if (!ws.restored) return;
+    if (shownKey.value && key && key !== shownKey.value) restoreScroll();
+    shownKey.value = key;
+  });
+
   // ⌘K / Ctrl+K opens the command palette. The browser's own use of the
   // shortcut is stopped synchronously; opening runs as a normal handler.
   useOnDocument(
@@ -202,32 +214,40 @@ export default component$(() => {
         <PageSkeleton />
       ) : !activeTab ? (
         /* Nothing open yet: what this is, then import or start from a class. */
-        <div class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
-          <div class="text-center">
-            <Logo alt="Sweaty Sim" class="mx-auto mb-4 h-28 w-28" sizes="112px" loading="eager" />
+        <div class="mx-auto max-w-5xl px-4 py-5 sm:py-6">
+          {/* Stacked on a phone; side by side on a wide screen, to leave room for all the classes. */}
+          <div class="text-center lg:flex lg:items-center lg:justify-center lg:gap-8 lg:text-left">
+            <Logo
+              alt="Sweaty Sim"
+              class="mx-auto mb-2 h-20 w-20 lg:mx-0 lg:mb-0 lg:h-32 lg:w-32 lg:shrink-0"
+              sizes="(min-width: 1024px) 128px, 80px"
+              loading="eager"
+            />
+            <div class="lg:max-w-2xl">
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400/90">World of Warcraft: Forever</p>
-            <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">DPS simulator and gear planner</h1>
-            <p class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
+            <h1 class="mt-1.5 text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">DPS simulator and gear planner</h1>
+            <p class="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-slate-400 lg:mx-0">
               Import your character from the Armory, or start from any class's preset build. Swap gear, enchants, talents and
               rotation, and see what each change does to your DPS, simulated with wowsims' official engine. Each character gets its
               own tab.
             </p>
             <button
               onClick$={() => (ws.showImport = true)}
-              class="mt-6 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-500"
+              class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-500"
             >
               <Download class="h-4 w-4" />
               Import your character
             </button>
+            </div>
           </div>
-          <h2 class="mb-3 mt-12 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
+          <h2 class="mb-2.5 mt-5 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
           <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(), config })} />
         </div>
       ) : (
         <main class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Left column: build editing */}
           <div class="space-y-6">
-            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="gear" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               {/* Keyed by tab: their preset lists track the tab's own config store. */}
               <GearPanel
                 key={activeTab.key}
@@ -239,7 +259,7 @@ export default component$(() => {
               />
             </section>
 
-            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="talents" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <Pending delay={120} fallback$={() => <TalentsSkeleton />}>
               <TalentPanel
                 key={activeTab.key}
@@ -270,7 +290,7 @@ export default component$(() => {
             </section>
 
             {/* Rules with conditions need the wide column */}
-            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="rotation" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <Pending delay={120} fallback$={() => <RotationSkeleton />}>
               <RotationBuilder
                 config={activeTab.config}
@@ -291,7 +311,7 @@ export default component$(() => {
           <div class="space-y-6">
             <SimulationPanel />
 
-            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="settings" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <SettingsPanel
                 settings={simSettingsOf(activeTab.config)}
                 spec={specOf(activeTab.config)}
@@ -310,7 +330,7 @@ export default component$(() => {
               />
             </section>
 
-            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="timeline" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <div class="mb-3 flex items-center gap-2">
                 <Clock class="h-4 w-4 text-sky-400" />
                 <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Progress timeline</h3>

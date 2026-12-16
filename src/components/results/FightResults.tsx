@@ -480,7 +480,7 @@ export const FightResults = component$<{ result: SimResult }>(({ result }) => {
   );
 
   return (
-    <section id="fight-results" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+    <section id="fight-results" data-scroll-anchor="results" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
       <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <div class="flex items-center gap-2">
           <ChartBar class="h-4 w-4 text-amber-400" />
@@ -523,7 +523,7 @@ export const FightResults = component$<{ result: SimResult }>(({ result }) => {
       </div>
 
       {/* Tabs */}
-      <div class="mt-5 flex flex-wrap gap-1 border-b border-slate-700/70">
+      <div data-scroll-anchor="results-tabs" class="mt-5 flex flex-wrap gap-1 border-b border-slate-700/70">
         {TABS.map(t => (
           <button
             key={t}

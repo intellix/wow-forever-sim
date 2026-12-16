@@ -9,6 +9,7 @@ import { consumableSummary, consumablesOfType, itemIconUrl, spellIconUrl, type C
 import { PresetMenu, type MenuOption } from './PresetMenu';
 import { ItemDbContext } from '~/lib/workspace';
 import { formatFightLength } from '~/lib/runs';
+import { readCollapsed, writeCollapsed } from '~/lib/collapsed';
 import { consumableIds } from '~/lib/simRequest';
 import { ChevronDown, Settings2 } from './icons';
 
@@ -321,6 +322,8 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, cha
   const melee = spec?.role === 'melee' || spec?.role === 'tank';
   const showOffHand = melee || !!settings.ohImbueId || !!settings.ohWeaponImbueId;
   const showDefensive = spec?.role === 'tank' || !!settings.defensivePotId;
+  // Collapsed (once it's set up, it rarely changes): remembered in this browser.
+  const collapsed = useSignal(readCollapsed('settings'));
   const resourcePotLabel = spec?.classId === 1 || spec?.key === 'SpecFeralBearDruid' ? 'Rage potion' : spec?.key === 'SpecRogue' ? 'Resource potion' : 'Mana potion';
 
   return (
@@ -329,143 +332,165 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, cha
     <div class="flex flex-col gap-2">
       <div class="flex items-center gap-2">
         <Settings2 class="h-4 w-4 text-emerald-400" />
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Settings</h3>
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">
+          <button
+            onClick$={() => {
+              collapsed.value = !collapsed.value;
+              writeCollapsed('settings', collapsed.value);
+            }}
+            class="flex items-center gap-1 uppercase hover:text-slate-100"
+            aria-expanded={!collapsed.value}
+            title={collapsed.value ? 'Show the settings' : 'Hide the settings'}
+          >
+            Settings
+            <ChevronDown class={`h-4 w-4 text-slate-500 transition-transform ${collapsed.value ? '-rotate-90' : ''}`} />
+          </button>
+        </h3>
+        {collapsed.value && (
+          <span class="truncate text-[11px] text-slate-500">
+            {[character.race, inUse ? `${inUse} consumables` : 'no consumables'].filter(Boolean).join(' · ')}
+          </span>
+        )}
       </div>
 
-      <CharacterGroup character={character} onCharacter$={onCharacter$} />
+      {!collapsed.value && (
+        <>
+          <CharacterGroup character={character} onCharacter$={onCharacter$} />
 
-      <Group
-        title="Encounter"
-        summary={`${formatFightLength(settings.fightLengthSec)} ± ${settings.fightLengthVariation}s · target lvl ${settings.targetLevel}`}
-        defaultOpen
-      >
-        {/* Fight length itself is set next to Simulate. */}
-        <div class="grid grid-cols-2 gap-3">
-          <label class="block text-xs text-slate-400">
-            Length variation (±s)
-            <input
-              type="number"
-              min={0}
-              max={120}
-              value={settings.fightLengthVariation}
-              onInput$={(_, el) => onChange$({ ...settings, fightLengthVariation: Math.max(0, Number(el.value) || 0) })}
-              class={`${FIELD} px-2`}
-            />
-          </label>
-          <label class="block text-xs text-slate-400">
-            Target level
-            <select onChange$={(_, el) => onChange$({ ...settings, targetLevel: Number(el.value) })} class={`${FIELD} pl-2 pr-7`}>
-              {[60, 61, 62, 63].map(l => (
-                <option key={l} value={l} selected={settings.targetLevel === l}>
-                  {`${l}${l === 63 ? ' (boss)' : ''}`}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </Group>
+          <Group
+            title="Encounter"
+            summary={`${formatFightLength(settings.fightLengthSec)} ± ${settings.fightLengthVariation}s · target lvl ${settings.targetLevel}`}
+            defaultOpen
+          >
+            {/* Fight length itself is set next to Simulate. */}
+            <div class="grid grid-cols-2 gap-3">
+              <label class="block text-xs text-slate-400">
+                Length variation (±s)
+                <input
+                  type="number"
+                  min={0}
+                  max={120}
+                  value={settings.fightLengthVariation}
+                  onInput$={(_, el) => onChange$({ ...settings, fightLengthVariation: Math.max(0, Number(el.value) || 0) })}
+                  class={`${FIELD} px-2`}
+                />
+              </label>
+              <label class="block text-xs text-slate-400">
+                Target level
+                <select onChange$={(_, el) => onChange$({ ...settings, targetLevel: Number(el.value) })} class={`${FIELD} pl-2 pr-7`}>
+                  {[60, 61, 62, 63].map(l => (
+                    <option key={l} value={l} selected={settings.targetLevel === l}>
+                      {`${l}${l === 63 ? ' (boss)' : ''}`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </Group>
 
-      <Group title="Consumables" summary={consumablesSummary}>
-        <div class="grid gap-3 sm:grid-cols-2">
-          <ConsumableSelect label="Flask" value={settings.flaskId} options={consumables(2)} onChange$={id => onChange$({ ...settings, flaskId: id })} />
-          <ConsumableSelect label="Food" value={settings.foodId} options={consumables(3)} onChange$={id => onChange$({ ...settings, foodId: id })} />
-          {/* Elixirs stack, so any number of them. */}
-          <ChipList label="Elixirs" addLabel="+ Add elixir…" ids={settings.elixirIds ?? []} options={consumables(11)} onChange$={ids => onChange$({ ...settings, elixirIds: ids })} />
-          <ConsumableSelect
-            label={showOffHand ? 'Main-hand oil / stone' : 'Weapon oil / stone'}
-            value={settings.mhImbueId ?? 0}
-            options={consumables(6)}
-            onChange$={id => onChange$({ ...settings, mhImbueId: id })}
-          />
-          <ConsumableSelect
-            label={showOffHand ? 'Main-hand imbue (poison, scroll…)' : 'Weapon imbue (scroll, firestone…)'}
-            value={settings.mhWeaponImbueId ?? 0}
-            options={consumables(13)}
-            onChange$={id => onChange$({ ...settings, mhWeaponImbueId: id })}
-          />
-          {showOffHand && (
-            <>
-              <ConsumableSelect label="Off-hand oil / stone" value={settings.ohImbueId ?? 0} options={consumables(6)} onChange$={id => onChange$({ ...settings, ohImbueId: id })} />
+          <Group title="Consumables" summary={consumablesSummary}>
+            <div class="grid gap-3 sm:grid-cols-2">
+              <ConsumableSelect label="Flask" value={settings.flaskId} options={consumables(2)} onChange$={id => onChange$({ ...settings, flaskId: id })} />
+              <ConsumableSelect label="Food" value={settings.foodId} options={consumables(3)} onChange$={id => onChange$({ ...settings, foodId: id })} />
+              {/* Elixirs stack, so any number of them. */}
+              <ChipList label="Elixirs" addLabel="+ Add elixir…" ids={settings.elixirIds ?? []} options={consumables(11)} onChange$={ids => onChange$({ ...settings, elixirIds: ids })} />
               <ConsumableSelect
-                label="Off-hand imbue (poison, scroll…)"
-                value={settings.ohWeaponImbueId ?? 0}
-                options={consumables(13)}
-                onChange$={id => onChange$({ ...settings, ohWeaponImbueId: id })}
+                label={showOffHand ? 'Main-hand oil / stone' : 'Weapon oil / stone'}
+                value={settings.mhImbueId ?? 0}
+                options={consumables(6)}
+                onChange$={id => onChange$({ ...settings, mhImbueId: id })}
               />
-            </>
-          )}
-          <ConsumableSelect
-            label="Offensive potion"
-            value={settings.offensivePotId}
-            options={consumables(1)}
-            onChange$={id => onChange$({ ...settings, offensivePotId: id })}
-          />
-          <ConsumableSelect
-            label={resourcePotLabel}
-            value={settings.resourcePotId}
-            options={consumables(1)}
-            onChange$={id => onChange$({ ...settings, resourcePotId: id })}
-          />
-          {showDefensive && (
-            <ConsumableSelect
-              label="Defensive potion"
-              value={settings.defensivePotId ?? 0}
-              options={consumables(1)}
-              onChange$={id => onChange$({ ...settings, defensivePotId: id })}
+              <ConsumableSelect
+                label={showOffHand ? 'Main-hand imbue (poison, scroll…)' : 'Weapon imbue (scroll, firestone…)'}
+                value={settings.mhWeaponImbueId ?? 0}
+                options={consumables(13)}
+                onChange$={id => onChange$({ ...settings, mhWeaponImbueId: id })}
+              />
+              {showOffHand && (
+                <>
+                  <ConsumableSelect label="Off-hand oil / stone" value={settings.ohImbueId ?? 0} options={consumables(6)} onChange$={id => onChange$({ ...settings, ohImbueId: id })} />
+                  <ConsumableSelect
+                    label="Off-hand imbue (poison, scroll…)"
+                    value={settings.ohWeaponImbueId ?? 0}
+                    options={consumables(13)}
+                    onChange$={id => onChange$({ ...settings, ohWeaponImbueId: id })}
+                  />
+                </>
+              )}
+              <ConsumableSelect
+                label="Offensive potion"
+                value={settings.offensivePotId}
+                options={consumables(1)}
+                onChange$={id => onChange$({ ...settings, offensivePotId: id })}
+              />
+              <ConsumableSelect
+                label={resourcePotLabel}
+                value={settings.resourcePotId}
+                options={consumables(1)}
+                onChange$={id => onChange$({ ...settings, resourcePotId: id })}
+              />
+              {showDefensive && (
+                <ConsumableSelect
+                  label="Defensive potion"
+                  value={settings.defensivePotId ?? 0}
+                  options={consumables(1)}
+                  onChange$={id => onChange$({ ...settings, defensivePotId: id })}
+                />
+              )}
+              <ConsumableSelect
+                label="Rune / healthstone / tea"
+                value={settings.conjuredId ?? 0}
+                options={consumables(12)}
+                onChange$={id => onChange$({ ...settings, conjuredId: id })}
+              />
+              <ConsumableSelect label="Explosive" value={settings.explosiveId ?? 0} options={consumables(5)} onChange$={id => onChange$({ ...settings, explosiveId: id })} />
+              <ConsumableSelect label="Scroll" value={settings.scrollId} options={consumables(4)} onChange$={id => onChange$({ ...settings, scrollId: id })} />
+              <ChipList
+                label="Other (Juju, sapper charges, chili…)"
+                addLabel="+ Add…"
+                ids={settings.extraIds ?? []}
+                options={consumables(0, 7, 3, 5)}
+                onChange$={ids => onChange$({ ...settings, extraIds: ids })}
+              />
+            </div>
+            <p class="mt-2 text-[11px] text-slate-500">
+              Starts with wowsims.com's {spec?.name ?? ''} defaults, so numbers compare with theirs. Potions are used on cooldown.
+              {spec && (
+                <>
+                  {' '}
+                  <button
+                    onClick$={() => onChange$({ ...settings, ...specSettings(spec.key) })}
+                    class="text-sky-400 underline decoration-sky-700 hover:text-sky-300"
+                    title="Consumables, buffs and debuffs back to the spec's defaults; the encounter stays"
+                  >
+                    Reset to these defaults
+                  </button>
+                </>
+              )}
+            </p>
+          </Group>
+
+          <Group title="Raid buffs" summary={buffSummary(settings.raidBuffs)}>
+            <BuffList options={RAID_BUFF_OPTS} values={settings.raidBuffs} onChange$={v => onChange$({ ...settings, raidBuffs: v })} />
+          </Group>
+
+          <Group title="Party buffs" summary={buffSummary(settings.partyBuffs)}>
+            <BuffList options={PARTY_BUFF_OPTS} values={settings.partyBuffs} onChange$={v => onChange$({ ...settings, partyBuffs: v })} />
+          </Group>
+
+          <Group title="Your blessings" summary={buffSummary(settings.individualBuffs)}>
+            <BuffList
+              options={INDIVIDUAL_BUFF_OPTS}
+              values={settings.individualBuffs}
+              onChange$={v => onChange$({ ...settings, individualBuffs: v })}
             />
-          )}
-          <ConsumableSelect
-            label="Rune / healthstone / tea"
-            value={settings.conjuredId ?? 0}
-            options={consumables(12)}
-            onChange$={id => onChange$({ ...settings, conjuredId: id })}
-          />
-          <ConsumableSelect label="Explosive" value={settings.explosiveId ?? 0} options={consumables(5)} onChange$={id => onChange$({ ...settings, explosiveId: id })} />
-          <ConsumableSelect label="Scroll" value={settings.scrollId} options={consumables(4)} onChange$={id => onChange$({ ...settings, scrollId: id })} />
-          <ChipList
-            label="Other (Juju, sapper charges, chili…)"
-            addLabel="+ Add…"
-            ids={settings.extraIds ?? []}
-            options={consumables(0, 7, 3, 5)}
-            onChange$={ids => onChange$({ ...settings, extraIds: ids })}
-          />
-        </div>
-        <p class="mt-2 text-[11px] text-slate-500">
-          Starts with wowsims.com's {spec?.name ?? ''} defaults, so numbers compare with theirs. Potions are used on cooldown.
-          {spec && (
-            <>
-              {' '}
-              <button
-                onClick$={() => onChange$({ ...settings, ...specSettings(spec.key) })}
-                class="text-sky-400 underline decoration-sky-700 hover:text-sky-300"
-                title="Consumables, buffs and debuffs back to the spec's defaults; the encounter stays"
-              >
-                Reset to these defaults
-              </button>
-            </>
-          )}
-        </p>
-      </Group>
+          </Group>
 
-      <Group title="Raid buffs" summary={buffSummary(settings.raidBuffs)}>
-        <BuffList options={RAID_BUFF_OPTS} values={settings.raidBuffs} onChange$={v => onChange$({ ...settings, raidBuffs: v })} />
-      </Group>
-
-      <Group title="Party buffs" summary={buffSummary(settings.partyBuffs)}>
-        <BuffList options={PARTY_BUFF_OPTS} values={settings.partyBuffs} onChange$={v => onChange$({ ...settings, partyBuffs: v })} />
-      </Group>
-
-      <Group title="Your blessings" summary={buffSummary(settings.individualBuffs)}>
-        <BuffList
-          options={INDIVIDUAL_BUFF_OPTS}
-          values={settings.individualBuffs}
-          onChange$={v => onChange$({ ...settings, individualBuffs: v })}
-        />
-      </Group>
-
-      <Group title="Debuffs on the target" summary={buffSummary(settings.debuffs)}>
-        <BuffList options={DEBUFF_OPTS} values={settings.debuffs} onChange$={v => onChange$({ ...settings, debuffs: v })} />
-      </Group>
+          <Group title="Debuffs on the target" summary={buffSummary(settings.debuffs)}>
+            <BuffList options={DEBUFF_OPTS} values={settings.debuffs} onChange$={v => onChange$({ ...settings, debuffs: v })} />
+          </Group>
+        </>
+      )}
     </div>
   );
 });

@@ -40,6 +40,7 @@ import { ActionPicker, PickListsContext, RankChip, buildPickLists, type PickList
 import { describeCondition, describeConditionList, describePrepullTiming, phraseToText, type Phrase } from '~/lib/rotationPhrases';
 import type { SimResult } from '~/lib/simEngine';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, RotateCcw, Route, Trash2, X } from './icons';
+import { readCollapsed, writeCollapsed } from '~/lib/collapsed';
 
 interface Props {
   config: BuildConfig;
@@ -694,6 +695,8 @@ const starterSpell = (lists: PickLists | null, rot: Rotation): number | undefine
 
 export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$, result }) => {
   const showPrepull = useSignal(false);
+  // Collapsed (a Rogue's rules are long): remembered in this browser.
+  const collapsed = useSignal(readCollapsed('rotation'));
   const db = useContext(ItemDbContext);
   const lists = useSignal<PickLists | null>(null);
   useContextProvider(PickListsContext, lists);
@@ -771,7 +774,20 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <Route class="h-4 w-4 text-sky-400" />
-          <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Rotation</h3>
+          <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">
+            <button
+              onClick$={() => {
+                collapsed.value = !collapsed.value;
+                writeCollapsed('rotation', collapsed.value);
+              }}
+              class="flex items-center gap-1 uppercase hover:text-slate-100"
+              aria-expanded={!collapsed.value}
+              title={collapsed.value ? 'Show the rules' : 'Hide the rules'}
+            >
+              Rotation
+              <ChevronDown class={`h-4 w-4 text-slate-500 transition-transform ${collapsed.value ? '-rotate-90' : ''}`} />
+            </button>
+          </h3>
           <span class="text-[11px] text-slate-500">
             {rot.priority.length} rules · {rot.prepull.length} prepull
           </span>
@@ -820,167 +836,171 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
           )}
         </div>
       </div>
-      {!customized && preset.value.error && (
-        <p class="text-xs text-rose-400">Could not load the {currentKey} preset: {preset.value.error}</p>
-      )}
-      <p class="text-[11px] leading-relaxed text-slate-500">
-        At every moment, the sim casts the <span class="text-slate-300">first rule from the top</span> that's ready and whose condition is met.
-        {result?.actions ? ' The numbers on the right are casts per fight in your last simulation.' : ''}
-      </p>
-
-      {/* Priority list: the engine runs the first rule whose condition holds */}
-      <div class="space-y-1.5">
-        {rot.priority.map((r, i) => (
-          <RuleRow
-            key={r.id}
-            rule={r}
-            index={i}
-            isLast={i === rot.priority.length - 1}
-            casts={castsFor(i)}
-            groups={rot.groups}
-            canMoveUp={i > 0}
-            canMoveDown={i < rot.priority.length - 1}
-            onChange$={next => onChange$({ ...rot, priority: rot.priority.map(x => (x.id === r.id ? next : x)) })}
-            onRemove$={() => onChange$({ ...rot, priority: rot.priority.filter(x => x.id !== r.id) })}
-            onMove$={dir => {
-              const next = [...rot.priority];
-              const to = i + dir;
-              if (to < 0 || to >= next.length) return;
-              [next[i], next[to]] = [next[to], next[i]];
-              onChange$({ ...rot, priority: next });
-            }}
-          />
-        ))}
-        {!rot.priority.length && (
-          <p class="rounded-lg border border-dashed border-slate-700 px-3 py-4 text-center text-xs text-slate-500">
-            No rules — add one: the sim runs the topmost rule whose condition holds, top to bottom.
+      {!collapsed.value && (
+        <>
+          {!customized && preset.value.error && (
+            <p class="text-xs text-rose-400">Could not load the {currentKey} preset: {preset.value.error}</p>
+          )}
+          <p class="text-[11px] leading-relaxed text-slate-500">
+            At every moment, the sim casts the <span class="text-slate-300">first rule from the top</span> that's ready and whose condition is met.
+            {result?.actions ? ' The numbers on the right are casts per fight in your last simulation.' : ''}
           </p>
-        )}
-      </div>
 
-      <button
-        onClick$={() =>
-          onChange$({
-            ...rot,
-            priority: [
-              ...rot.priority,
-              { id: newRuleId(), action: castAction({ spellId: starterSpell(lists.value, rot) }), condition: null },
-            ],
-          })
-        }
-        class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-2 text-xs text-slate-400 transition-colors hover:border-sky-500 hover:text-sky-300"
-      >
-        <Plus class="h-3.5 w-3.5" />
-        Add rule
-      </button>
-
-      {/* Prepull: actions before the fight starts */}
-      <div class="rounded-lg border border-slate-700/70">
-        <button onClick$={() => (showPrepull.value = !showPrepull.value)} class="flex w-full items-center justify-between px-3 py-2 text-left">
-          <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Prepull casts</span>
-          <span class="text-[11px] text-slate-500">{rot.prepull.length ? `${rot.prepull.length} set` : 'none'}</span>
-        </button>
-        {showPrepull.value && (
-          <div class="border-t border-slate-700/70 p-3">
-            <div class="space-y-1.5">
-              {rot.prepull.map(p => {
-                const { label, ref, iconName, editable } = actionLabel(p.action, namer, rot.groups);
-                const iconUrl = iconName ? spellIconUrl(iconName) : icon(ref);
-                const isConst = valueKind(p.doAt) === 'const';
-                const timing = describePrepullTiming(p.doAt, ref, namer);
-                const options = lists.value?.actions.flatMap(g => g.options);
-                const unavailable =
-                  !!options &&
-                  (ref?.spellId !== undefined || ref?.itemId !== undefined) &&
-                  !options.some(o => (ref?.itemId !== undefined ? o.itemId === ref.itemId : o.ranks.some(r => r.id === ref?.spellId)));
-                return (
-                  <div key={p.id} class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-700/70 bg-slate-900/60 px-2.5 py-1.5">
-                    {/* The picker shows its own icon. */}
-                    {!editable && iconUrl && <img src={iconUrl} alt="" width={20} height={20} class="h-5 w-5 rounded-sm" draggable={false} />}
-                    {editable ? (
-                      <ActionPicker
-                        kind="action"
-                        value={ref}
-                        placeholder="Pick a spell…"
-                        fallbackName={label}
-                        onChange$={next =>
-                          onChange$({
-                            ...rot,
-                            prepull: rot.prepull.map(x => (x.id === p.id ? { ...x, action: castAction(next ?? {}) } : x)),
-                          })
-                        }
-                      />
-                    ) : (
-                      <span class="text-xs text-slate-100">{label}</span>
-                    )}
-                    {isConst ? (
-                      <>
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={0}
-                          value={Math.abs(parseFloat(valueBody(p.doAt).val) || 0)}
-                          onInput$={(_, el) =>
-                            onChange$({
-                              ...rot,
-                              prepull: rot.prepull.map(x =>
-                                x.id === p.id ? { ...x, doAt: { const: { val: String(-Math.abs(Number(el.value) || 0)) } } } : x,
-                              ),
-                            })
-                          }
-                          class="w-16 rounded-sm border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100 outline-hidden focus:border-sky-500"
-                        />
-                        <span class="text-[11px] text-slate-500">s before the pull</span>
-                      </>
-                    ) : (
-                      <button
-                        onClick$={() =>
-                          onChange$({ ...rot, prepull: rot.prepull.map(x => (x.id === p.id ? { ...x, doAt: { const: { val: '-1' } } } : x)) })
-                        }
-                        title="Timed by the preset — click to use a fixed time instead"
-                        class="rounded-sm px-1 py-1 text-left text-[11px] text-slate-400 hover:bg-slate-800"
-                      >
-                        {renderPhrase(timing, namer, icon)}
-                      </button>
-                    )}
-                    {unavailable && (
-                      <span class="text-[11px] text-amber-300/90">
-                        {ref?.itemId !== undefined ? 'not equipped' : "your character doesn't have this"} — skipped
-                      </span>
-                    )}
-                    <button
-                      onClick$={() => onChange$({ ...rot, prepull: rot.prepull.filter(x => x.id !== p.id) })}
-                      class={`ml-auto ${ICON_BTN} hover:text-rose-300`}
-                      title="Remove"
-                    >
-                      <Trash2 class="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-            <button
-              onClick$={() =>
-                onChange$({
-                  ...rot,
-                  prepull: [
-                    ...rot.prepull,
-                    {
-                      id: newRuleId(),
-                      action: castAction({ spellId: starterSpell(lists.value, rot) }),
-                      doAt: { const: { val: '-2' } },
-                    },
-                  ],
-                })
-              }
-              class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-1.5 text-xs text-slate-400 hover:border-sky-500 hover:text-sky-300"
-            >
-              <Plus class="h-3.5 w-3.5" />
-              Add prepull cast
-            </button>
+          {/* Priority list: the engine runs the first rule whose condition holds */}
+          <div class="space-y-1.5">
+            {rot.priority.map((r, i) => (
+              <RuleRow
+                key={r.id}
+                rule={r}
+                index={i}
+                isLast={i === rot.priority.length - 1}
+                casts={castsFor(i)}
+                groups={rot.groups}
+                canMoveUp={i > 0}
+                canMoveDown={i < rot.priority.length - 1}
+                onChange$={next => onChange$({ ...rot, priority: rot.priority.map(x => (x.id === r.id ? next : x)) })}
+                onRemove$={() => onChange$({ ...rot, priority: rot.priority.filter(x => x.id !== r.id) })}
+                onMove$={dir => {
+                  const next = [...rot.priority];
+                  const to = i + dir;
+                  if (to < 0 || to >= next.length) return;
+                  [next[i], next[to]] = [next[to], next[i]];
+                  onChange$({ ...rot, priority: next });
+                }}
+              />
+            ))}
+            {!rot.priority.length && (
+              <p class="rounded-lg border border-dashed border-slate-700 px-3 py-4 text-center text-xs text-slate-500">
+                No rules — add one: the sim runs the topmost rule whose condition holds, top to bottom.
+              </p>
+            )}
           </div>
-        )}
-      </div>
+
+          <button
+            onClick$={() =>
+              onChange$({
+                ...rot,
+                priority: [
+                  ...rot.priority,
+                  { id: newRuleId(), action: castAction({ spellId: starterSpell(lists.value, rot) }), condition: null },
+                ],
+              })
+            }
+            class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-2 text-xs text-slate-400 transition-colors hover:border-sky-500 hover:text-sky-300"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            Add rule
+          </button>
+
+          {/* Prepull: actions before the fight starts */}
+          <div class="rounded-lg border border-slate-700/70">
+            <button onClick$={() => (showPrepull.value = !showPrepull.value)} class="flex w-full items-center justify-between px-3 py-2 text-left">
+              <span class="text-xs font-semibold uppercase tracking-wide text-slate-400">Prepull casts</span>
+              <span class="text-[11px] text-slate-500">{rot.prepull.length ? `${rot.prepull.length} set` : 'none'}</span>
+            </button>
+            {showPrepull.value && (
+              <div class="border-t border-slate-700/70 p-3">
+                <div class="space-y-1.5">
+                  {rot.prepull.map(p => {
+                    const { label, ref, iconName, editable } = actionLabel(p.action, namer, rot.groups);
+                    const iconUrl = iconName ? spellIconUrl(iconName) : icon(ref);
+                    const isConst = valueKind(p.doAt) === 'const';
+                    const timing = describePrepullTiming(p.doAt, ref, namer);
+                    const options = lists.value?.actions.flatMap(g => g.options);
+                    const unavailable =
+                      !!options &&
+                      (ref?.spellId !== undefined || ref?.itemId !== undefined) &&
+                      !options.some(o => (ref?.itemId !== undefined ? o.itemId === ref.itemId : o.ranks.some(r => r.id === ref?.spellId)));
+                    return (
+                      <div key={p.id} class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-700/70 bg-slate-900/60 px-2.5 py-1.5">
+                        {/* The picker shows its own icon. */}
+                        {!editable && iconUrl && <img src={iconUrl} alt="" width={20} height={20} class="h-5 w-5 rounded-sm" draggable={false} />}
+                        {editable ? (
+                          <ActionPicker
+                            kind="action"
+                            value={ref}
+                            placeholder="Pick a spell…"
+                            fallbackName={label}
+                            onChange$={next =>
+                              onChange$({
+                                ...rot,
+                                prepull: rot.prepull.map(x => (x.id === p.id ? { ...x, action: castAction(next ?? {}) } : x)),
+                              })
+                            }
+                          />
+                        ) : (
+                          <span class="text-xs text-slate-100">{label}</span>
+                        )}
+                        {isConst ? (
+                          <>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min={0}
+                              value={Math.abs(parseFloat(valueBody(p.doAt).val) || 0)}
+                              onInput$={(_, el) =>
+                                onChange$({
+                                  ...rot,
+                                  prepull: rot.prepull.map(x =>
+                                    x.id === p.id ? { ...x, doAt: { const: { val: String(-Math.abs(Number(el.value) || 0)) } } } : x,
+                                  ),
+                                })
+                              }
+                              class="w-16 rounded-sm border border-slate-700 bg-slate-900 px-1.5 py-1 text-[11px] text-slate-100 outline-hidden focus:border-sky-500"
+                            />
+                            <span class="text-[11px] text-slate-500">s before the pull</span>
+                          </>
+                        ) : (
+                          <button
+                            onClick$={() =>
+                              onChange$({ ...rot, prepull: rot.prepull.map(x => (x.id === p.id ? { ...x, doAt: { const: { val: '-1' } } } : x)) })
+                            }
+                            title="Timed by the preset — click to use a fixed time instead"
+                            class="rounded-sm px-1 py-1 text-left text-[11px] text-slate-400 hover:bg-slate-800"
+                          >
+                            {renderPhrase(timing, namer, icon)}
+                          </button>
+                        )}
+                        {unavailable && (
+                          <span class="text-[11px] text-amber-300/90">
+                            {ref?.itemId !== undefined ? 'not equipped' : "your character doesn't have this"} — skipped
+                          </span>
+                        )}
+                        <button
+                          onClick$={() => onChange$({ ...rot, prepull: rot.prepull.filter(x => x.id !== p.id) })}
+                          class={`ml-auto ${ICON_BTN} hover:text-rose-300`}
+                          title="Remove"
+                        >
+                          <Trash2 class="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <button
+                  onClick$={() =>
+                    onChange$({
+                      ...rot,
+                      prepull: [
+                        ...rot.prepull,
+                        {
+                          id: newRuleId(),
+                          action: castAction({ spellId: starterSpell(lists.value, rot) }),
+                          doAt: { const: { val: '-2' } },
+                        },
+                      ],
+                    })
+                  }
+                  class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-1.5 text-xs text-slate-400 hover:border-sky-500 hover:text-sky-300"
+                >
+                  <Plus class="h-3.5 w-3.5" />
+                  Add prepull cast
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 });

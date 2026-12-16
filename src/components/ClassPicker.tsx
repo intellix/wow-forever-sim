@@ -44,56 +44,67 @@ export const ClassPicker = component$<ClassPickerProps>(({ layout, onPick$ }) =>
         const crest = classCrest(classId);
         const color = CLASS_COLORS[classId];
         const loading = busy.value && specs.some(s => s.key === busy.value);
-        // A list row shows spec buttons only when there's a choice; a card always does.
-        const chips = cards || specs.length > 1;
-        return (
-          <li
-            key={classId}
-            class={
-              cards
-                ? 'relative flex flex-col gap-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-800/40 p-4 transition-colors hover:border-(--class) hover:bg-slate-800/70'
-                : 'flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-3 py-2 hover:bg-slate-800/60'
-            }
-            style={{ '--class': color }}
-          >
-            {/* A card's class colour, as a line along its top. */}
-            {cards && <span class="absolute inset-x-0 top-0 h-0.5 opacity-70" style={{ background: color }} aria-hidden="true" />}
-            {/* The class itself: its first spec. */}
-            <button
-              onClick$={() => pick(specs[0].key)}
-              disabled={!!busy.value}
-              class={`flex items-center text-left font-medium disabled:opacity-60 ${cards ? 'gap-3 text-base' : 'min-w-32 flex-1 gap-2.5 text-sm'}`}
-              style={{ color }}
-              title={`A blank ${CLASS_NAMES[classId]} build`}
+        const pickClass = $(() => pick(specs[0].key));
+        const crestImg = (size: number, cls: string) =>
+          crest && <img src={spellIconUrl(crest)} alt="" width={size} height={size} class={cls} />;
+        const specButtons = (
+          <div class="flex flex-wrap gap-1.5">
+            {specs.map(s => (
+              <button
+                key={s.key}
+                onClick$={() => pick(s.key)}
+                disabled={!!busy.value}
+                class="flex items-center gap-1.5 rounded-full border border-slate-700 py-0.5 pl-0.5 pr-2.5 text-xs text-slate-300 hover:border-slate-500 hover:text-slate-100 disabled:opacity-60"
+                title={`A blank ${s.name === CLASS_NAMES[classId] ? '' : `${s.name} `}${CLASS_NAMES[classId]} build`}
+              >
+                {specIcon(s.key) && <img src={spellIconUrl(specIcon(s.key)!)} alt="" width={20} height={20} class="h-5 w-5 rounded-full" />}
+                {specLabel(s, specs.length === 1)}
+              </button>
+            ))}
+          </div>
+        );
+        const title = `A blank ${CLASS_NAMES[classId]} build`;
+
+        // A card: the crest beside the class's name and its specs, compact
+        // enough for all nine on one screen.
+        if (cards) {
+          return (
+            <li
+              key={classId}
+              class="relative flex items-center gap-3 overflow-hidden rounded-xl border border-slate-800 bg-slate-800/40 px-3.5 py-3 transition-colors hover:border-(--class) hover:bg-slate-800/70"
+              style={{ '--class': color }}
             >
-              {crest && (
-                <img
-                  src={spellIconUrl(crest)}
-                  alt=""
-                  width={cards ? 44 : 28}
-                  height={cards ? 44 : 28}
-                  class={cards ? 'h-11 w-11 shrink-0 rounded-lg ring-1 ring-white/10' : 'h-7 w-7 shrink-0 rounded-md'}
-                />
-              )}
+              {/* The class colour, as a line along the top. */}
+              <span class="absolute inset-x-0 top-0 h-0.5 opacity-70" style={{ background: color }} aria-hidden="true" />
+              <button onClick$={pickClass} disabled={!!busy.value} class="shrink-0 disabled:opacity-60" title={title} tabIndex={-1} aria-hidden="true">
+                {crestImg(44, 'h-11 w-11 rounded-lg ring-1 ring-white/10')}
+              </button>
+              <div class="min-w-0 flex-1">
+                <button onClick$={pickClass} disabled={!!busy.value} class="text-left text-base font-medium disabled:opacity-60" style={{ color }} title={title}>
+                  {CLASS_NAMES[classId]}
+                  {loading && <span class="ml-2 text-xs font-normal text-slate-500">loading…</span>}
+                </button>
+                <div class="mt-1.5">{specButtons}</div>
+              </div>
+            </li>
+          );
+        }
+
+        // A list row: the class (its first spec), and spec buttons when there's a choice.
+        return (
+          <li key={classId} class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg px-3 py-2 hover:bg-slate-800/60">
+            <button
+              onClick$={pickClass}
+              disabled={!!busy.value}
+              class="flex min-w-32 flex-1 items-center gap-2.5 text-left text-sm font-medium disabled:opacity-60"
+              style={{ color }}
+              title={title}
+            >
+              {crestImg(28, 'h-7 w-7 shrink-0 rounded-md')}
               {CLASS_NAMES[classId]}
               {loading && <span class="text-xs font-normal text-slate-500">loading…</span>}
             </button>
-            {chips && (
-              <div class="flex flex-wrap gap-1.5">
-                {specs.map(s => (
-                  <button
-                    key={s.key}
-                    onClick$={() => pick(s.key)}
-                    disabled={!!busy.value}
-                    class="flex items-center gap-1.5 rounded-full border border-slate-700 py-0.5 pl-0.5 pr-2.5 text-xs text-slate-300 hover:border-slate-500 hover:text-slate-100 disabled:opacity-60"
-                    title={`A blank ${s.name === CLASS_NAMES[classId] ? '' : `${s.name} `}${CLASS_NAMES[classId]} build`}
-                  >
-                    {specIcon(s.key) && <img src={spellIconUrl(specIcon(s.key)!)} alt="" width={20} height={20} class="h-5 w-5 rounded-full" />}
-                    {specLabel(s, specs.length === 1)}
-                  </button>
-                ))}
-              </div>
-            )}
+            {specs.length > 1 && specButtons}
           </li>
         );
       })}

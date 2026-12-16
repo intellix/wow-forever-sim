@@ -17,6 +17,7 @@ import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
+import { beforeSwitch } from '~/lib/scrollAnchor';
 
 /** The slot an item goes in by default: an empty one, else the one holding the lower item level. */
 function defaultSlot(slots: number[], gear: Array<GearEntry | null>, ilvlOf: (id: number) => number): number {
@@ -165,6 +166,7 @@ export const CommandPalette = component$(() => {
       current.config.gear = plain(equip(g, row.item, target));
       ws.showPalette = false;
     } else if (row.kind === 'tab') {
+      if (row.key !== ws.activeKey) beforeSwitch();
       ws.activeKey = row.key;
       ws.showPalette = false;
     } else if (row.kind === 'import') {
