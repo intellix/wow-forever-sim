@@ -122,10 +122,14 @@ export default component$(() => {
 
   // This browser's tabs, then a shared build, then linked characters (those
   // without a tab are imported, in the link's order).
-  const linking = useSignal(true);
+  // True while a link's characters (or a shared build) are still on their
+  // way: the planner's skeleton shows meanwhile, never the homepage.
+  const linking = useSignal(links.length > 0);
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage and Armory imports run in the browser
   useVisibleTask$(
     async () => {
+      // A shared build (#build=…) is only seen here, in the browser.
+      if (/[#&]build=/.test(window.location.hash)) linking.value = true;
       const saved = loadWorkspace();
       if (saved) {
         ws.tabs = saved.tabs;
@@ -248,12 +252,12 @@ export default component$(() => {
           and the planner's skeleton, and a script in the head shows the right
           one before anything paints (src/lib/layoutMemory.ts): so the homepage
           is there at once, and stays the same element once the tabs are known. */}
-      {!ws.restored && (
-        <div class="gf-if-planner">
+      {(!ws.restored || (linking.value && !activeTab)) && (
+        <div class={ws.restored ? '' : 'gf-if-planner'}>
           <PageSkeleton />
         </div>
       )}
-      {(!ws.restored || !activeTab) && (
+      {(!ws.restored || (!activeTab && !linking.value)) && (
         /* Nothing open yet: what this is, then import or start from a class. */
         <div class={`mx-auto max-w-5xl px-4 py-5 sm:py-6 ${ws.restored ? '' : 'gf-if-home'}`}>
           {/* Stacked on a phone; side by side on a wide screen, to leave room for all the classes. */}

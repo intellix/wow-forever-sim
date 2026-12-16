@@ -81,7 +81,8 @@ export interface CoreDb {
   spellIcons: Array<{ id: number; name: string; icon: string }>;
   itemEffectRandPropPoints: Array<{ ilvl: number; randPropPoints: number }>;
   /** The raids items drop in, by name. */
-  raids: Array<{ id: number; name: string }>;
+  /** And the content phase of their items. */
+  raids: Array<{ id: number; name: string; phase: number }>;
   /** Auras items grant, which only their item names. */
   buffNames: Record<string, string>;
 }
@@ -373,7 +374,15 @@ export function slotsForItem(item: WowItem): number[] {
 
 export const ALL_SOURCES: SourceKind[] = ['crafted', 'quest', 'rep', 'pvp', 'dungeon', 'raid', 'soldBy', 'world'];
 
+/**
+ * The content phase WoW Forever is in (wowsims' CURRENT_PHASE). Items of
+ * later phases (Naxxramas, Ahn'Qiraj…) are in the database ahead of release.
+ */
+export const CURRENT_PHASE = 1;
+
 export interface ItemFilters {
+  /** Items up to this content phase; null for every phase, upcoming ones too. */
+  maxPhase: number | null;
   minIlvl: number | null;
   maxIlvl: number | null;
   /** Highest required level shown. */
@@ -391,6 +400,7 @@ export interface ItemFilters {
 }
 
 export const DEFAULT_ITEM_FILTERS: ItemFilters = {
+  maxPhase: CURRENT_PHASE,
   minIlvl: null,
   maxIlvl: null,
   maxReqLvl: null,
@@ -503,6 +513,7 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
     if (maxArmor && ARMOR_ITEM_TYPES.has(item.type) && item.armorType > maxArmor) continue;
     const name = item.name.toLowerCase();
     if (q && !words.every(w => name.includes(w.text) || w.stats.some(st => (item.stats[st] ?? 0) > 0))) continue;
+    if (f.maxPhase !== null && item.phase > f.maxPhase) continue;
     if (f.minIlvl !== null && item.ilvl < f.minIlvl) continue;
     if (f.maxIlvl !== null && item.ilvl > f.maxIlvl) continue;
     if (f.maxReqLvl !== null && (item.reqLvl ?? 0) > f.maxReqLvl) continue;
@@ -530,7 +541,7 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
 }
 
 /** The raids items drop in, by name. */
-export async function raidZones(): Promise<Array<{ id: number; name: string }>> {
+export async function raidZones(): Promise<Array<{ id: number; name: string; phase: number }>> {
   return (await getItemDb()).core.raids;
 }
 

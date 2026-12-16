@@ -6,6 +6,7 @@
 import { $, component$, useSignal, useTask$, useVisibleTask$, type QRL, type Signal } from '@qwik.dev/core';
 import {
   ALL_SOURCES,
+  CURRENT_PHASE,
   DEFAULT_ITEM_FILTERS,
   QUALITY_COLORS,
   raceFaction,
@@ -102,6 +103,7 @@ const FILTER_STATS = [
 /** How many filters differ from the defaults, for the button's badge. */
 function activeCount(f: ItemFilters): number {
   return (
+    (f.maxPhase !== CURRENT_PHASE ? 1 : 0) +
     (f.minIlvl !== null || f.maxIlvl !== null ? 1 : 0) +
     (f.maxReqLvl !== null ? 1 : 0) +
     (f.faction !== 'mine' ? 1 : 0) +
@@ -128,7 +130,7 @@ const toggle = <T,>(list: T[], v: T, on: boolean) => (on ? [...list, v] : list.f
 const numberOrNull = (v: string) => (v.trim() === '' || !isFinite(Number(v)) ? null : Number(v));
 
 const FiltersDialog = component$<{ filters: Signal<ItemFilters>; onClose$: QRL<() => void> }>(({ filters, onClose$ }) => {
-  const raids = useSignal<Array<{ id: number; name: string }>>([]);
+  const raids = useSignal<Array<{ id: number; name: string; phase: number }>>([]);
   useTask$(async () => {
     raids.value = await raidZones();
   });
@@ -200,6 +202,26 @@ const FiltersDialog = component$<{ filters: Signal<ItemFilters>; onClose$: QRL<(
           </div>
         </Section>
 
+        {/* WoW Forever releases its content in phases; later phases' gear is in the database ahead of time. */}
+        <Section title="Phase">
+          <div class="flex flex-wrap gap-1.5">
+            {(
+              [
+                [CURRENT_PHASE, `Phase ${CURRENT_PHASE}: in the game now`],
+                [null, 'Every phase, upcoming too (Naxxramas, Ahn’Qiraj…)'],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={String(v)}
+                onClick$={() => set({ maxPhase: v })}
+                class={`rounded-full border px-2.5 py-0.5 text-xs ${f.maxPhase === v ? 'border-sky-500 bg-sky-900/40 text-sky-200' : 'border-slate-700 text-slate-400 hover:text-slate-200'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Section>
+
         <Section title="Quality">
           <div class="flex flex-wrap gap-1.5">
             {QUALITIES.map(([q, label]) => {
@@ -263,7 +285,8 @@ const FiltersDialog = component$<{ filters: Signal<ItemFilters>; onClose$: QRL<(
         {raids.value.length > 0 && (
           <Section title="Raids">
             <div class={`grid grid-cols-2 gap-1.5 sm:grid-cols-3 ${f.sources.includes('raid') ? '' : 'opacity-40'}`}>
-              {raids.value.map(r => (
+              {/* Only the raids of the phases shown. */}
+              {raids.value.filter(r => f.maxPhase === null || r.phase <= f.maxPhase).map(r => (
                 <label key={r.id} class="flex items-center gap-2 text-xs text-slate-300">
                   <input
                     type="checkbox"
@@ -273,6 +296,7 @@ const FiltersDialog = component$<{ filters: Signal<ItemFilters>; onClose$: QRL<(
                     class={CHECK}
                   />
                   {r.name}
+                  {r.phase > CURRENT_PHASE && <span class="text-[10px] text-slate-500">phase {r.phase}</span>}
                 </label>
               ))}
             </div>

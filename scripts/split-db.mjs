@@ -116,12 +116,13 @@ export function splitDb(db, dir) {
   const describe = sourceDescriber(db);
 
   const byType = new Map();
-  const raidZoneIds = new Set();
+  // Each raid, and the latest content phase of its items (Naxxramas: 2, not out yet).
+  const raidPhases = new Map();
   const buffNames = {};
   let itemBytes = 0;
   for (const r of db.items) {
     const item = shown(r, describe);
-    for (const s of item.sources) if (s.kind === 'raid' && s.zoneId) raidZoneIds.add(s.zoneId);
+    for (const s of item.sources) if (s.kind === 'raid' && s.zoneId) raidPhases.set(s.zoneId, Math.max(raidPhases.get(s.zoneId) ?? 1, item.phase));
     // Item-granted auras are named only on their item.
     for (const e of r.itemEffects ?? []) if (e.buffId && e.buffName) buffNames[e.buffId] = e.buffName.replace(/\s*\(\d+\)$/, '');
     // The engine's row: everything but where it drops.
@@ -145,7 +146,10 @@ export function splitDb(db, dir) {
     itemIcons: db.itemIcons,
     spellIcons: db.spellIcons,
     itemEffectRandPropPoints: db.itemEffectRandPropPoints ?? [],
-    raids: (db.zones ?? []).filter(z => raidZoneIds.has(z.id)).sort((a, b) => a.name.localeCompare(b.name)),
+    raids: (db.zones ?? [])
+      .filter(z => raidPhases.has(z.id))
+      .map(z => ({ id: z.id, name: z.name, phase: raidPhases.get(z.id) }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
     buffNames,
   });
   return { ...sizes, [`items/*.json (${db.items.length}, uncompressed)`]: itemBytes };
