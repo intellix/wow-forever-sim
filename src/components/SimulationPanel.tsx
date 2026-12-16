@@ -42,6 +42,8 @@ const TimeLeft = component$(() => {
 export const SimulationPanel = component$(() => {
   const ws = useContext(WorkspaceContext);
   const db = useContext(ItemDbContext);
+  // "Nothing changed": shown on the tab it was for, until the next Simulate.
+  const notice = useSignal<{ tabKey: string; text: string } | null>(null);
   const tab = activeTabOf(ws);
   if (!tab) return null;
 
@@ -139,11 +141,24 @@ export const SimulationPanel = component$(() => {
         onClick$={async () => {
           const tab = activeTabOf(ws);
           if (!tab) return;
-          ws.sim = { ...IDLE_SIM, busy: true, total: ws.simOptions.iterations };
           ws.error = null;
+          notice.value = null;
           // Snapshot now: the run records the setup as it was when started,
           // even if the tab is edited while the engine works.
           const config = plain(tab.config);
+          // Nothing changed since a run (of at least these iterations) whose
+          // result is still here: that result, and no new run in the timeline.
+          const same = [...tab.runs].reverse().find(r => !r.pending && sameSetup(r.config, config));
+          const kept = same && (tab.simResultRunId === same.id && tab.simResult ? plain(tab.simResult) : same.result);
+          if (same && kept && same.iterations >= ws.simOptions.iterations) {
+            tab.simResult = kept;
+            tab.simResultRunId = same.id;
+            tab.activeRunId = same.id;
+            const which = same.id === tab.runs[tab.runs.length - 1].id ? 'the last run' : `“${same.label}”`;
+            notice.value = { tabKey: tab.key, text: `Nothing changed since ${which}, so its result is shown. Change something to simulate again.` };
+            return;
+          }
+          ws.sim = { ...IDLE_SIM, busy: true, total: ws.simOptions.iterations };
           try {
             const result = await simulateBuild(config, plain(ws.simOptions), p => {
               if (p.phase === 'running' && ws.sim.phase === 'loading') ws.sim.startedAt = Date.now();
@@ -164,6 +179,15 @@ export const SimulationPanel = component$(() => {
               // Kept in this browser (latest run only, without the fight log).
               result: { ...result, log: undefined },
             };
+            // The same setup simulated again (more iterations, or its result
+            // no longer kept): that run, refreshed, not a new one.
+            if (same) {
+              const refreshed = { ...same, ...record };
+              tab.runs = tab.runs.map(r => (r.id === same.id ? refreshed : r));
+              tab.activeRunId = same.id;
+              tab.simResultRunId = same.id;
+              return;
+            }
             // The unchanged setup fills in the baseline the timeline starts with.
             const baseline = tab.runs.findIndex(r => r.pending && sameSetup(r.config, config));
             if (baseline >= 0) {
@@ -217,6 +241,9 @@ export const SimulationPanel = component$(() => {
       </button>
 
       {ws.error && <div class="mt-3 rounded-lg border border-rose-700 bg-rose-900/40 px-3 py-2 text-xs text-rose-200">{ws.error}</div>}
+      {notice.value && notice.value.tabKey === tab.key && (
+        <div class="mt-3 rounded-lg border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-200">{notice.value.text}</div>
+      )}
 
       {(ws.sim.busy || shown) && (
         <div class="mt-4">
