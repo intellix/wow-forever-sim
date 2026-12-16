@@ -96,15 +96,27 @@ export const PageSkeleton = () => (
         <TalentsSkeleton />
       </Card>
     </div>
+    {/* The right column: Simulation, Settings and the timeline, each shaped like the real card. */}
     <div class="space-y-6">
       <Card>
         <Head control={false} />
+        {/* Iterations and fight length, Simulate, Auto run. */}
         <div class="grid grid-cols-2 gap-3">
-          <Bar class="h-8 rounded-lg" />
-          <Bar class="h-8 rounded-lg" />
+          {[0, 1].map(i => (
+            <div key={i} class="space-y-1.5">
+              <Bar class="h-3 w-16" />
+              <Bar class="h-8 rounded-lg" />
+            </div>
+          ))}
         </div>
         <Bar class="mt-3 h-10 rounded-lg" />
-        <div class="mt-4 grid grid-cols-2 gap-x-4 gap-y-2">
+        <div class="mt-2 flex items-center justify-between">
+          <Bar class="h-3 w-16" />
+          <Bar class="h-5 w-9 rounded-full" />
+        </div>
+        {/* Gear stats. */}
+        <Bar class="mt-5 h-2.5 w-20" />
+        <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
           {Array.from({ length: 8 }, (_, i) => (
             <Bar key={i} class="h-3" />
           ))}
@@ -112,9 +124,27 @@ export const PageSkeleton = () => (
       </Card>
       <Card>
         <Head control={false} />
+        {/* Character and Encounter open, the other groups closed. */}
+        {[3, 2].map((fields, g) => (
+          <div key={g} class="mb-2 rounded-lg border border-slate-700/50 p-3">
+            <Bar class="mb-3 h-3 w-24" />
+            <div class="grid grid-cols-2 gap-3">
+              {Array.from({ length: fields }, (_, i) => (
+                <div key={i} class={`space-y-1.5 ${fields === 3 && i === 0 ? 'col-span-2' : ''}`}>
+                  <Bar class="h-3 w-16" />
+                  <Bar class="h-8 rounded-lg" />
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
         {Array.from({ length: 5 }, (_, i) => (
           <Bar key={i} class="mb-2 h-9 rounded-lg" />
         ))}
+      </Card>
+      <Card>
+        <Head control={false} />
+        <Bar class="h-30 rounded-lg" />
       </Card>
     </div>
   </main>

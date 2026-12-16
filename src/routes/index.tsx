@@ -165,13 +165,18 @@ export default component$(() => {
 
   // The address follows the active character, so it can be copied and
   // shared; a multi-character link stays while you move between its tabs.
+  // With no character open (the last tab closed, or a blank build), it's /.
   // eslint-disable-next-line qwik/no-use-visible-task -- the browser's address bar
   useVisibleTask$(({ track }) => {
     const key = track(() => ws.activeKey);
-    if (track(linking)) return;
+    track(() => ws.tabs.length);
+    if (track(linking) || !ws.restored) return;
     const tab = ws.tabs.find(t => t.key === key);
     const link = tab && tabLink(tab);
-    if (!tab || !link) return;
+    if (!tab || !link) {
+      if (window.location.pathname !== '/') window.history.replaceState(window.history.state, '', `/${window.location.search}`);
+      return;
+    }
     const current = parseCharacterLinks(window.location.pathname.replace(/^\/|\/$/g, ''));
     if (current.some(l => linkMatches(l, { name: tab.characterName, region: tab.region, ruleset: tab.ruleset }))) return;
     window.history.replaceState(window.history.state, '', `/${link}/${window.location.search}`);

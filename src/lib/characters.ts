@@ -56,9 +56,10 @@ export const rulesetLabel = (key: string) => RULESETS.find(r => r.key === key)?.
 export function knownCharacters(recent: KnownCharacter[], query = ''): KnownCharacter[] {
   const q = query.trim().toLowerCase().replace(/[\s-]+/g, ' ');
   const seen = new Set<string>();
+  // Your own recent imports first, then the well-known players.
   return [
-    ...FEATURED_CHARACTERS.map((f): KnownCharacter => ({ name: f.name, region: f.region, ruleset: f.ruleset, group: f.group, classId: f.classId, detail: f.note })),
     ...recent,
+    ...FEATURED_CHARACTERS.map((f): KnownCharacter => ({ name: f.name, region: f.region, ruleset: f.ruleset, group: f.group, classId: f.classId, detail: f.note })),
   ].filter(c => {
     const key = characterKey(c);
     if (seen.has(key)) return false;

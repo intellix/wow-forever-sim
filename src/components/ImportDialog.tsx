@@ -4,6 +4,7 @@ import { importCharacter } from '~/lib/importCharacter';
 import { CLASS_COLORS, CLASS_NAMES, REGIONS, RULESETS, type Region, type RulesetKey } from '~/lib/types';
 import { characterKey, knownCharacters, loadLastImport, loadRecent, rememberImport, rulesetLabel, type KnownCharacter } from '~/lib/characters';
 import { characterDisplayName } from '~/lib/workspace';
+import { guildPath } from '~/lib/guild';
 
 interface ImportDialogProps {
   onClose$: QRL<() => void>;
@@ -17,6 +18,7 @@ const SELECT = 'mt-1 w-full rounded-lg border border-slate-600 bg-slate-800 py-2
 // Rendered only while open, so each opening starts fresh.
 export const ImportDialog = component$<ImportDialogProps>(({ onClose$, onImported$, onStartBlank$ }) => {
   const region = useSignal<Region>('us');
+  const guild = useSignal('');
   const ruleset = useSignal<RulesetKey>('pve');
   const nameInput = useSignal('');
   const busy = useSignal(false);
@@ -152,6 +154,26 @@ export const ImportDialog = component$<ImportDialogProps>(({ onClose$, onImporte
             </select>
           </label>
         </div>
+
+        {/* A whole guild: its members and their DPS, on its own (shareable) page. */}
+        <form
+          preventdefault:submit
+          onSubmit$={() => {
+            const slug = guild.value.trim().toLowerCase().replace(/\s+/g, '-');
+            if (slug) window.location.href = guildPath(region.value, slug);
+          }}
+          class="mb-4 flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-800/30 px-3 py-2"
+        >
+          <span class="shrink-0 text-xs text-slate-400">Or a guild</span>
+          <input
+            bind:value={guild}
+            placeholder={`Guild name (${region.value.toUpperCase()}), e.g. Invictus Reborn`}
+            class="min-w-0 flex-1 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-100 outline-hidden placeholder:text-slate-500 focus:border-sky-500"
+          />
+          <button type="submit" disabled={!guild.value.trim()} class="shrink-0 rounded-md bg-slate-700 px-2.5 py-1 text-xs text-slate-100 hover:bg-slate-600 disabled:opacity-40">
+            View members
+          </button>
+        </form>
 
         {error.value && (
           <div class="mb-3 rounded-lg border border-rose-700 bg-rose-900/40 px-3 py-2 text-xs text-rose-200">{error.value}</div>

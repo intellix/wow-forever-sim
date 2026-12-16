@@ -459,10 +459,16 @@ function mergeBlocks(blocks: BlockSummary[]) {
 // Running a simulation
 // ---------------------------------------------------------------------------
 
+/**
+ * Simulates a build across the worker pool. An abort `signal` stops handing
+ * out blocks: the run ends as soon as the blocks already running finish,
+ * rejecting with an AbortError (a newer setup is on its way).
+ */
 export async function simulateBuild(
   config: BuildConfig,
   options: Partial<SimOptions> = {},
   onProgress?: (p: SimProgress) => void,
+  signal?: AbortSignal,
 ): Promise<SimResult> {
   const opts = { ...DEFAULT_SIM_OPTIONS, ...options };
   const engineOpts: EngineSimOptions = { iterations: opts.iterations };
@@ -487,7 +493,7 @@ export async function simulateBuild(
   // One lane per worker; each takes the next block until none are left.
   await Promise.all(
     workers.map(async () => {
-      while (!failed && next < blocks.length) {
+      while (!failed && !signal?.aborted && next < blocks.length) {
         const block = blocks[next++];
         const request = {
           ...baseRequest,
@@ -508,6 +514,7 @@ export async function simulateBuild(
     }),
   );
 
+  if (signal?.aborted) throw new DOMException('Simulation replaced by a newer one', 'AbortError');
   const merged = mergeBlocks(summaries);
   const { stats } = await computeBuildStats(config);
 

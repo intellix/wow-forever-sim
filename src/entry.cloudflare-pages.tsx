@@ -18,6 +18,7 @@ declare global {
 const qwikRouter = createQwikRouter({ render });
 
 const SITE_HOST = 'sweatysim.com';
+const OLD_HOST = 'guild-forge.intellix.workers.dev';
 
 type Env = Parameters<typeof qwikRouter>[1];
 
@@ -25,7 +26,8 @@ const fetch = async (request: Request, env: Env, ctx: PlatformCloudflarePages['c
   const url = new URL(request.url);
   // One address for the site: www. and the old workers.dev address go to
   // sweatysim.com, path and all (a share link's #build= stays in the browser).
-  if (url.hostname.startsWith('www.') || url.hostname.endsWith('.workers.dev')) {
+  // Version previews (<id>-guild-forge.….workers.dev) are served as they are.
+  if (url.hostname.startsWith('www.') || url.hostname === OLD_HOST) {
     url.hostname = SITE_HOST;
     return Response.redirect(url.toString(), 301);
   }

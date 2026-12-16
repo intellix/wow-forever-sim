@@ -1,4 +1,4 @@
-import { component$, useContext, useSignal, useVisibleTask$ } from '@qwik.dev/core';
+import { $, component$, noSerialize, useContext, useSignal, useVisibleTask$, type NoSerialize } from '@qwik.dev/core';
 import { gearStats, statsForRole } from '~/lib/statsEngine';
 import { specOf } from '~/lib/specs';
 import { gearLoaded } from '~/lib/wowDb';
@@ -7,6 +7,7 @@ import { encounterKey, encounterLabel, formatFightLength, previousComparable, sa
 import { simulateBuild } from '~/lib/simEngine';
 import { describeChange } from '~/lib/describeChange';
 import { IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
+import { readAutoSim, writeAutoSim } from '~/lib/collapsed';
 import { Sparkles } from './icons';
 
 const FIGHT_LENGTHS = [120, 180, 300, 480];
@@ -44,6 +45,13 @@ export const SimulationPanel = component$(() => {
   const db = useContext(ItemDbContext);
   // "Nothing changed": shown on the tab it was for, until the next Simulate.
   const notice = useSignal<{ tabKey: string; text: string } | null>(null);
+  // Auto: simulate after every change (remembered in this browser).
+  const auto = useSignal(readAutoSim());
+  // The setup last seen, so only an edit (not a tab switch) starts an auto run.
+  const seen = useSignal<{ key: string | null; config: string } | null>(null);
+  // A change made while a sim runs: that run is stopped, and one more starts once it has.
+  const queued = useSignal(false);
+  const running = useSignal<NoSerialize<AbortController>>();
   const tab = activeTabOf(ws);
   if (!tab) return null;
 
@@ -92,6 +100,128 @@ export const SimulationPanel = component$(() => {
   // or two each batch, which made the comparison flicker.
   const dpsDelta = !busy && headlineDps !== null && compareTo ? headlineDps - compareTo.dps : null;
 
+  // One simulation of the active character: a click, or an automatic run
+  // after a change (Auto). Returns when it's done.
+  const runSim = $(async (auto: boolean) => {
+    const tab = activeTabOf(ws);
+    // Not before the item database is here (the button waits for it too).
+    if (!tab || !db.value || ws.sim.busy) return;
+    ws.error = null;
+    notice.value = null;
+    // Snapshot now: the run records the setup as it was when started,
+    // even if the tab is edited while the engine works.
+    const config = plain(tab.config);
+    // Nothing changed since a run (of at least these iterations) whose
+    // result is still here: that result, and no new run in the timeline.
+    const same = [...tab.runs].reverse().find(r => !r.pending && sameSetup(r.config, config));
+    const kept = same && (tab.simResultRunId === same.id && tab.simResult ? plain(tab.simResult) : same.result);
+    if (same && kept && same.iterations >= ws.simOptions.iterations) {
+      tab.simResult = kept;
+      tab.simResultRunId = same.id;
+      tab.activeRunId = same.id;
+      const which = same.id === tab.runs[tab.runs.length - 1].id ? 'the last run' : `“${same.label}”`;
+      if (!auto) notice.value = { tabKey: tab.key, text: `Nothing changed since ${which}, so its result is shown. Change something to simulate again.` };
+      return;
+    }
+    ws.sim = { ...IDLE_SIM, busy: true, total: ws.simOptions.iterations };
+    const controller = new AbortController();
+    running.value = noSerialize(controller);
+    try {
+      const result = await simulateBuild(config, plain(ws.simOptions), p => {
+        if (p.phase === 'running' && ws.sim.phase === 'loading') ws.sim.startedAt = Date.now();
+        ws.sim.phase = p.phase;
+        ws.sim.done = p.iterationsDone;
+        ws.sim.total = p.totalIterations;
+        ws.sim.progress = Math.round((p.iterationsDone / p.totalIterations) * 100);
+        ws.sim.liveDps = p.partialDps;
+      }, controller.signal);
+      tab.simResult = result;
+      tab.simResultRunId = null;
+      const record = {
+        dps: result.dps,
+        dpsLow: result.dpsLow,
+        dpsHigh: result.dpsHigh,
+        iterations: result.iterations,
+        config,
+        // Kept in this browser (latest run only, without the fight log).
+        result: { ...result, log: undefined },
+      };
+      // The same setup simulated again (more iterations, or its result
+      // no longer kept): that run, refreshed, not a new one.
+      if (same) {
+        const refreshed = { ...same, ...record };
+        tab.runs = tab.runs.map(r => (r.id === same.id ? refreshed : r));
+        tab.activeRunId = same.id;
+        tab.simResultRunId = same.id;
+        return;
+      }
+      // The unchanged setup fills in the baseline the timeline starts with.
+      const baseline = tab.runs.findIndex(r => r.pending && sameSetup(r.config, config));
+      if (baseline >= 0) {
+        const filled = { ...tab.runs[baseline], ...record, createdAt: new Date().toISOString(), pending: false };
+        tab.runs = tab.runs.map((r, i) => (i === baseline ? filled : r));
+        tab.activeRunId = filled.id;
+        tab.simResultRunId = filled.id;
+        return;
+      }
+      const { label, changes } = await describeChange(config, plain(tab.runs));
+      const saved = {
+        id: crypto.randomUUID(),
+        label,
+        ...(changes.length > 1 ? { changes } : {}),
+        dps: result.dps,
+        dpsLow: result.dpsLow,
+        dpsHigh: result.dpsHigh,
+        iterations: result.iterations,
+        createdAt: new Date().toISOString(),
+        config,
+        // Kept in this browser (latest run only, without the fight log).
+        result: { ...result, log: undefined },
+      };
+      tab.runs = [...tab.runs, saved];
+      tab.activeRunId = saved.id;
+      tab.simResultRunId = saved.id;
+    } catch (e) {
+      // Stopped for a newer setup: nothing to report, the next run follows.
+      if (!(e instanceof DOMException && e.name === 'AbortError')) ws.error = e instanceof Error ? e.message : 'Simulation failed.';
+    } finally {
+      running.value = undefined;
+      ws.sim = { ...IDLE_SIM };
+    }
+  });
+
+  // Auto: a moment after the last edit to the open character, simulate it.
+  // eslint-disable-next-line qwik/no-use-visible-task -- reacts to edits in the browser
+  useVisibleTask$(({ track, cleanup }) => {
+    const key = track(() => ws.activeKey);
+    const config = track(() => {
+      const t = activeTabOf(ws);
+      return t ? JSON.stringify(t.config) : '';
+    });
+    const on = track(auto);
+    const prev = seen.value;
+    seen.value = { key, config };
+    if (!on || !prev || prev.key !== key || prev.config === config) return;
+    // Long enough to gather typing (a number field), short enough to feel immediate.
+    const timer = setTimeout(() => {
+      if (ws.sim.busy) {
+        // The run in progress is for the old setup: stop it, the new one follows.
+        queued.value = true;
+        running.value?.abort();
+      } else runSim(true);
+    }, 300);
+    cleanup(() => clearTimeout(timer));
+  });
+
+  // The run a change made during a sim was waiting for.
+  // eslint-disable-next-line qwik/no-use-visible-task -- follows the sim in the browser
+  useVisibleTask$(({ track }) => {
+    const busy = track(() => ws.sim.busy);
+    if (busy || !queued.value) return;
+    queued.value = false;
+    if (auto.value) runSim(true);
+  });
+
   return (
     <section data-scroll-anchor="simulation" class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5">
       <div class="mb-3 flex items-center gap-2">
@@ -138,88 +268,7 @@ export const SimulationPanel = component$(() => {
       </div>
 
       <button
-        onClick$={async () => {
-          const tab = activeTabOf(ws);
-          if (!tab) return;
-          ws.error = null;
-          notice.value = null;
-          // Snapshot now: the run records the setup as it was when started,
-          // even if the tab is edited while the engine works.
-          const config = plain(tab.config);
-          // Nothing changed since a run (of at least these iterations) whose
-          // result is still here: that result, and no new run in the timeline.
-          const same = [...tab.runs].reverse().find(r => !r.pending && sameSetup(r.config, config));
-          const kept = same && (tab.simResultRunId === same.id && tab.simResult ? plain(tab.simResult) : same.result);
-          if (same && kept && same.iterations >= ws.simOptions.iterations) {
-            tab.simResult = kept;
-            tab.simResultRunId = same.id;
-            tab.activeRunId = same.id;
-            const which = same.id === tab.runs[tab.runs.length - 1].id ? 'the last run' : `“${same.label}”`;
-            notice.value = { tabKey: tab.key, text: `Nothing changed since ${which}, so its result is shown. Change something to simulate again.` };
-            return;
-          }
-          ws.sim = { ...IDLE_SIM, busy: true, total: ws.simOptions.iterations };
-          try {
-            const result = await simulateBuild(config, plain(ws.simOptions), p => {
-              if (p.phase === 'running' && ws.sim.phase === 'loading') ws.sim.startedAt = Date.now();
-              ws.sim.phase = p.phase;
-              ws.sim.done = p.iterationsDone;
-              ws.sim.total = p.totalIterations;
-              ws.sim.progress = Math.round((p.iterationsDone / p.totalIterations) * 100);
-              ws.sim.liveDps = p.partialDps;
-            });
-            tab.simResult = result;
-            tab.simResultRunId = null;
-            const record = {
-              dps: result.dps,
-              dpsLow: result.dpsLow,
-              dpsHigh: result.dpsHigh,
-              iterations: result.iterations,
-              config,
-              // Kept in this browser (latest run only, without the fight log).
-              result: { ...result, log: undefined },
-            };
-            // The same setup simulated again (more iterations, or its result
-            // no longer kept): that run, refreshed, not a new one.
-            if (same) {
-              const refreshed = { ...same, ...record };
-              tab.runs = tab.runs.map(r => (r.id === same.id ? refreshed : r));
-              tab.activeRunId = same.id;
-              tab.simResultRunId = same.id;
-              return;
-            }
-            // The unchanged setup fills in the baseline the timeline starts with.
-            const baseline = tab.runs.findIndex(r => r.pending && sameSetup(r.config, config));
-            if (baseline >= 0) {
-              const filled = { ...tab.runs[baseline], ...record, createdAt: new Date().toISOString(), pending: false };
-              tab.runs = tab.runs.map((r, i) => (i === baseline ? filled : r));
-              tab.activeRunId = filled.id;
-              tab.simResultRunId = filled.id;
-              return;
-            }
-            const { label, changes } = await describeChange(config, plain(tab.runs));
-            const saved = {
-              id: crypto.randomUUID(),
-              label,
-              ...(changes.length > 1 ? { changes } : {}),
-              dps: result.dps,
-              dpsLow: result.dpsLow,
-              dpsHigh: result.dpsHigh,
-              iterations: result.iterations,
-              createdAt: new Date().toISOString(),
-              config,
-              // Kept in this browser (latest run only, without the fight log).
-              result: { ...result, log: undefined },
-            };
-            tab.runs = [...tab.runs, saved];
-            tab.activeRunId = saved.id;
-            tab.simResultRunId = saved.id;
-          } catch (e) {
-            ws.error = e instanceof Error ? e.message : 'Simulation failed.';
-          } finally {
-            ws.sim = { ...IDLE_SIM };
-          }
-        }}
+        onClick$={() => runSim(false)}
         disabled={ws.sim.busy || !db.value}
         class="relative mt-3 w-full overflow-hidden rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-50"
       >
@@ -239,6 +288,27 @@ export const SimulationPanel = component$(() => {
             : 'Loading item database…'}
         </span>
       </button>
+
+      <label class="mt-2 flex cursor-pointer items-center justify-between gap-3 text-xs text-slate-400">
+        <span class="font-medium text-slate-300" title="Simulate after every change">
+          Auto run
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={auto.value}
+          aria-label="Simulate after every change"
+          onClick$={() => {
+            auto.value = !auto.value;
+            writeAutoSim(auto.value);
+            // On: the setup as it is now, straight away.
+            if (auto.value && !ws.sim.busy) runSim(true);
+          }}
+          class={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${auto.value ? 'bg-amber-500' : 'bg-slate-700'}`}
+        >
+          <span class={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${auto.value ? 'left-4.5' : 'left-0.5'}`} />
+        </button>
+      </label>
 
       {ws.error && <div class="mt-3 rounded-lg border border-rose-700 bg-rose-900/40 px-3 py-2 text-xs text-rose-200">{ws.error}</div>}
       {notice.value && notice.value.tabKey === tab.key && (
