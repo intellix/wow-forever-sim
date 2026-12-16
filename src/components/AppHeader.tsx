@@ -10,7 +10,8 @@ import {
   tabLabel,
   tabTitle,
 } from "~/lib/workspace";
-import { Check, Download, Link, Search, Swords, X } from "./icons";
+import { Check, Download, Link, Search, X } from "./icons";
+import Logo from "~/media/logo.png?jsx";
 
 // Brand, search and Share on top; the open-character tabs on their own row below.
 export const AppHeader = component$(() => {
@@ -20,12 +21,12 @@ export const AppHeader = component$(() => {
 
   return (
     <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm">
-      <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:gap-4">
-        <div class="flex shrink-0 items-center gap-2">
-          <Swords class="h-6 w-6 text-amber-400" />
-          <span class="text-lg font-bold tracking-tight">Guild Forge</span>
-          <span class="hidden text-xs text-slate-400 xl:inline">
-            WoW Forever DPS planner
+      <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:gap-4">
+        <div class="flex shrink-0 items-center gap-1">
+          <Logo alt="" class="h-10 w-10" sizes="40px" loading="eager" />
+          {/* The line height is fixed, so the font arriving moves nothing. */}
+          <span class="font-wordmark text-xl font-bold leading-10 text-slate-50">
+            Sweaty Sim
           </span>
         </div>
 

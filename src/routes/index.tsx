@@ -29,6 +29,7 @@ import { AppHeader } from '~/components/AppHeader';
 import { GearPanel } from '~/components/GearPanel';
 import { StartBlankDialog } from '~/components/StartBlankDialog';
 import { ClassPicker } from '~/components/ClassPicker';
+import Logo from '~/media/logo.png?jsx';
 import { SiteFooter } from '~/components/SiteFooter';
 import { TalentPanel } from '~/components/TalentPanel';
 import { SimulationPanel } from '~/components/SimulationPanel';
@@ -203,6 +204,7 @@ export default component$(() => {
         /* Nothing open yet: what this is, then import or start from a class. */
         <div class="mx-auto max-w-5xl px-4 py-12 sm:py-16">
           <div class="text-center">
+            <Logo alt="Sweaty Sim" class="mx-auto mb-4 h-28 w-28" sizes="112px" loading="eager" />
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400/90">World of Warcraft: Forever</p>
             <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">DPS simulator and gear planner</h1>
             <p class="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-slate-400">
@@ -375,12 +377,19 @@ export default component$(() => {
   );
 });
 
+const TITLE = 'Sweaty Sim — WoW Forever DPS Simulator';
+const DESCRIPTION = 'Import your WoW Forever character, swap gear, enchants and talents, and track every DPS simulation on a progress timeline.';
+
 export const head: DocumentHead = {
-  title: 'Guild Forge — WoW Forever DPS Planner',
+  title: TITLE,
   meta: [
-    {
-      name: 'description',
-      content: 'Import your WoW Forever character, swap gear, enchants and talents, and track every DPS simulation on a progress timeline.',
-    },
+    { name: 'description', content: DESCRIPTION },
+    // How a shared link previews (Discord, Slack…).
+    { property: 'og:site_name', content: 'Sweaty Sim' },
+    { property: 'og:title', content: TITLE },
+    { property: 'og:description', content: DESCRIPTION },
+    { property: 'og:type', content: 'website' },
+    { property: 'og:image', content: 'https://sweatysim.com/logo-512.png' },
+    { name: 'twitter:card', content: 'summary' },
   ],
 };

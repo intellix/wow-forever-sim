@@ -17,10 +17,18 @@ declare global {
 
 const qwikRouter = createQwikRouter({ render });
 
+const SITE_HOST = 'sweatysim.com';
+
 type Env = Parameters<typeof qwikRouter>[1];
 
 const fetch = async (request: Request, env: Env, ctx: PlatformCloudflarePages['ctx']): Promise<Response> => {
   const url = new URL(request.url);
+  // One address for the site: www. and the old workers.dev address go to
+  // sweatysim.com, path and all (a share link's #build= stays in the browser).
+  if (url.hostname.startsWith('www.') || url.hostname.endsWith('.workers.dev')) {
+    url.hostname = SITE_HOST;
+    return Response.redirect(url.toString(), 301);
+  }
   const asset = wowsimsAsset(url.pathname, request.headers.get('Accept-Encoding'));
   if (asset) {
     const stored = await env.ASSETS.fetch(new Request(new URL(asset.file, url)));

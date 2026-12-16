@@ -1,4 +1,4 @@
-// Everything Guild Forge keeps lives in this browser: the open tabs with
+// Everything Sweaty Sim keeps lives in this browser: the open tabs with
 // their timelines. Builds travel between people as share links, which carry
 // the whole build in the URL's #hash (compressed, like the Qwik playground's
 // links), so no server ever stores one.

@@ -1,4 +1,4 @@
-// Guild Forge on Cloudflare Workers: the Qwik build's worker renders pages
+// Sweaty Sim on Cloudflare Workers: the Qwik build's worker renders pages
 // and proxies Armory lookups; everything in dist/ is served as static assets.
 // Deploy with `npm run deploy`.
 {
@@ -11,5 +11,13 @@
     // Qwik's middleware falls back to this binding for static files.
     "binding": "ASSETS"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Served at sweatysim.com; www. and the old *.workers.dev address redirect
+  // there (src/entry.cloudflare-pages.tsx), so links shared before still work.
+  "workers_dev": true,
+  // Custom domains: Cloudflare creates their DNS records and certificates.
+  "routes": [
+    { "pattern": "sweatysim.com", "custom_domain": true },
+    { "pattern": "www.sweatysim.com", "custom_domain": true }
+  ]
 }

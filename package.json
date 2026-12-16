@@ -1,6 +1,6 @@
 {
   "name": "guild-forge",
-  "description": "Guild Forge \u2014 WoW Forever DPS planner built on the wowsims/forever engine",
+  "description": "Sweaty Sim \u2014 WoW Forever DPS simulator built on the wowsims/forever engine",
   "private": true,
   "type": "module",
   "engines": {
