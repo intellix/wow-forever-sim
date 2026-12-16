@@ -28,6 +28,7 @@ import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore
 import { AppHeader } from '~/components/AppHeader';
 import { GearPanel } from '~/components/GearPanel';
 import { StartBlankDialog } from '~/components/StartBlankDialog';
+import { SiteFooter } from '~/components/SiteFooter';
 import { TalentPanel } from '~/components/TalentPanel';
 import { SimulationPanel } from '~/components/SimulationPanel';
 import { RotationBuilder } from '~/components/RotationBuilder';
@@ -362,19 +363,7 @@ export default component$(() => {
       )}
 
 
-      <footer class="border-t border-slate-800 px-4 py-4 text-center text-xs text-slate-500">
-        Built on the open-source{' '}
-        <a
-          href="https://github.com/wowsims/forever"
-          target="_blank"
-          rel="noreferrer"
-          class="text-slate-400 underline decoration-slate-600 hover:text-sky-400"
-        >
-          wowsims/forever
-        </a>{' '}
-        project — character data, item database, talent trees, presets and the simulation engine itself come from there.
-        Results run the official engine, so numbers should match wowsims.com/forever for the same setup.
-      </footer>
+      <SiteFooter />
     </div>
   );
 });

@@ -6,6 +6,7 @@ import { qwikVite } from '@qwik.dev/core/optimizer';
 import { qwikRouter } from '@qwik.dev/router/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin, type UserConfig } from 'vite';
+import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync } from 'node:fs';
 import { wowsimsAsset } from './src/wowsimsAssets.ts';
 
@@ -30,6 +31,17 @@ const wowsimsAssets = (): Plugin => ({
   },
 });
 
+// This build of the site, for the footer: its UTC date and the commit it's
+// built from (empty outside a git checkout).
+const gitCommit = () => {
+  try {
+    return execFileSync('git', ['rev-parse', 'HEAD'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+};
+const SITE_BUILD = { date: new Date().toISOString().slice(0, 10), commit: gitCommit() };
+
 export default defineConfig((): UserConfig => {
   return {
     // <Pending> boundaries and out-of-order streaming (experimental in Qwik 2).
@@ -37,6 +49,7 @@ export default defineConfig((): UserConfig => {
     resolve: { tsconfigPaths: true },
     // The sim engine worker imports the Go runtime glue; bundle it as an ES module.
     worker: { format: 'es' },
+    define: { __SITE_BUILD__: JSON.stringify(SITE_BUILD) },
     server: {
       headers: {
         // Don't cache the server response in dev mode

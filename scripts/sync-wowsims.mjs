@@ -20,6 +20,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchDb, printSizes, splitDb } from './split-db.mjs';
+import { fetchReleaseInfo } from './release-info.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public/wowsims');
@@ -39,6 +40,7 @@ const version = candidates.find(v => tags.has(v));
 if (!version) throw new Error(`No release tag among the engine's version strings: ${candidates.join(', ')}`);
 
 const db = await fetchDb(version);
+const release = await fetchReleaseInfo(version);
 
 const wasm = gunzipSync(engine);
 const files = {
@@ -54,9 +56,9 @@ for (const dir of readdirSync(PUBLIC)) rmSync(path.join(PUBLIC, dir), { recursiv
 mkdirSync(path.join(PUBLIC, version), { recursive: true });
 for (const [name, data] of Object.entries(files)) writeFileSync(path.join(PUBLIC, version, name), data);
 const pieces = splitDb(db, path.join(PUBLIC, version));
-writeFileSync(path.join(ROOT, 'src/data/wowsims.json'), JSON.stringify({ version }, null, 2) + '\n');
+writeFileSync(path.join(ROOT, 'src/data/wowsims.json'), JSON.stringify({ version, ...release }, null, 2) + '\n');
 
 const mb = n => `${(n / 1e6).toFixed(2)} MB`;
-console.log(`wowsims ${version} → public/wowsims/${version}/`);
+console.log(`wowsims ${version} (game ${release.gameVersion}) → public/wowsims/${version}/`);
 for (const [name, data] of Object.entries(files)) console.log(`  ${name.padEnd(34)} ${mb(data.length)}`);
 printSizes(pieces);
