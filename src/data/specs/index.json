@@ -1,0 +1,1085 @@
+{
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-BxN_f_FC.entry.js",
+ "encounter": {
+  "executeProportion20": 0.2,
+  "executeProportion35": 0.35,
+  "targets": [
+   {
+    "id": 31146,
+    "name": "Raid Target",
+    "level": 63,
+    "stats": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     320,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     54,
+     0,
+     0,
+     3731,
+     0,
+     1428900,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "minBaseDamage": 2601,
+    "damageSpread": 0.5,
+    "swingSpeed": 2,
+    "parryHaste": true,
+    "canCrush": true
+   }
+  ],
+  "areaTypes": [
+   "AreaTypeForestGrassland",
+   "AreaTypeMountainous"
+  ],
+  "zoneId": 16597
+ },
+ "specs": {
+  "SpecBalanceDruid": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13933,
+    "conjuredId": 12662,
+    "explosiveId": 260814,
+    "mhImbueId": 20750,
+    "elixirIds": [
+     13454,
+     250343,
+     250337,
+     250341
+    ],
+    "extraIds": [
+     8423
+    ],
+    "resourcePotId": 13444,
+    "offensivePotId": 250937
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "judgementOfWisdom": true,
+    "curseOfElements": true
+   },
+   "player": {
+    "race": "RaceWindshaperSkyborne",
+    "profession1": "Enchanting",
+    "profession2": "Leatherworking",
+    "distanceFromTarget": 20,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "channelClipDelayMs": 100,
+    "channelClipDelayMaxMs": 250
+   },
+   "specOptions": {
+    "classOptions": {
+     "innervateTarget": {}
+    }
+   },
+   "tanks": false,
+   "talents": "5532220115001321--5553",
+   "rotation": "Default"
+  },
+  "SpecFeralBearDruid": {
+   "consumables": {
+    "flaskId": 274275,
+    "foodId": 250068,
+    "conjuredId": 9421,
+    "elixirIds": [
+     9088,
+     250329,
+     13452,
+     3826
+    ],
+    "extraIds": [
+     10646,
+     12460,
+     8411,
+     12451,
+     21151
+    ],
+    "defensivePotId": 13455,
+    "offensivePotId": 13442
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "shadowProtection": true,
+    "strengthOfEarthTotem": 1,
+    "graceOfAirTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1
+   },
+   "partyBuffs": {
+    "devotionAura": true,
+    "manaSpringTotem": 1,
+    "retributionAura": true
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1,
+    "thorns": true
+   },
+   "debuffs": {
+    "judgementOfLight": true,
+    "judgementOfWisdom": true,
+    "exposeArmor": true,
+    "sunderArmor": true,
+    "vindication": true
+   },
+   "player": {
+    "race": "RaceTauren",
+    "profession1": "Engineering",
+    "profession2": "Blacksmithing",
+    "distanceFromTarget": 25,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "inFrontOfTarget": true,
+    "healingModel": {
+     "hps": 550,
+     "cadenceSeconds": 0.63,
+     "cadenceVariation": 1.45,
+     "absorbFrac": 0.033,
+     "burstWindow": 6,
+     "inspirationUptime": 0.53
+    }
+   },
+   "specOptions": {
+    "startingRage": 0,
+    "assumeBleedActive": true
+   },
+   "tanks": false,
+   "talents": "-50230332123110125511-055",
+   "rotation": "Adaptive Bear"
+  },
+  "SpecFeralCatDruid": {
+   "consumables": {
+    "flaskId": 274274,
+    "foodId": 250072,
+    "conjuredId": 12662,
+    "explosiveId": 260817,
+    "mhImbueId": 12643,
+    "elixirIds": [
+     13452,
+     250329,
+     250341,
+     9088,
+     247755,
+     13454,
+     6373
+    ],
+    "extraIds": [
+     12460,
+     8412,
+     10646,
+     12451,
+     21151,
+     12217
+    ],
+    "resourcePotId": 13444,
+    "offensivePotId": 13442
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "strengthOfEarthTotem": 1,
+    "graceOfAirTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1
+   },
+   "debuffs": {
+    "judgementOfWisdom": true,
+    "sunderArmor": true,
+    "giftOfArthas": true,
+    "vindication": true
+   },
+   "player": {
+    "race": "RaceTauren",
+    "profession1": "Engineering",
+    "profession2": "Enchanting",
+    "distanceFromTarget": 25,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350
+   },
+   "specOptions": {
+    "assumeBleedActive": true
+   },
+   "tanks": false,
+   "talents": "050021-53200032123012125001-055",
+   "rotation": "Adaptive Cat"
+  },
+  "SpecRestorationDruid": {
+   "consumables": {
+    "foodId": 250066,
+    "resourcePotId": 13444
+   },
+   "raidBuffs": {
+    "$expr": "C()"
+   },
+   "partyBuffs": {
+    "$expr": "S()"
+   },
+   "individualBuffs": {
+    "$expr": "w()"
+   },
+   "debuffs": {},
+   "player": {
+    "profession1": "Tailoring",
+    "profession2": "Enchanting",
+    "distanceFromTarget": 20
+   },
+   "specOptions": {
+    "classOptions": {
+     "innervateTarget": {}
+    }
+   },
+   "tanks": false,
+   "talents": ""
+  },
+  "SpecHunter": {
+   "consumables": {
+    "flaskId": 274274,
+    "foodId": 250072,
+    "conjuredId": 12662,
+    "explosiveId": 18588,
+    "mhImbueId": 12404,
+    "elixirIds": [
+     13452,
+     9206,
+     250341
+    ],
+    "extraIds": [
+     10646,
+     12460,
+     12217,
+     8412
+    ],
+    "resourcePotId": 13444,
+    "offensivePotId": 250943
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "strengthOfEarthTotem": 1,
+    "graceOfAirTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1,
+    "leaderOfThePack": true
+   },
+   "partyBuffs": {},
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "judgementOfLight": true,
+    "judgementOfWisdom": true,
+    "curseOfElements": true,
+    "curseOfRecklessness": true,
+    "faerieFire": true,
+    "exposeArmor": true,
+    "sunderArmor": true,
+    "giftOfArthas": true,
+    "insectSwarm": true
+   },
+   "player": {
+    "race": "RaceOrc",
+    "profession1": "Engineering",
+    "profession2": "Blacksmithing",
+    "distanceFromTarget": 12,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "channelClipDelayMs": 100,
+    "channelClipDelayMaxMs": 250
+   },
+   "specOptions": {
+    "classOptions": {
+     "quiverBonus": "AncientSinewWrappedLamina",
+     "ammo": "ThoriumHeadedArrow",
+     "petUptime": 1,
+     "petAttackSpeed": "FasterAttackII",
+     "missedWeaves": 0.1
+    }
+   },
+   "tanks": false,
+   "mobType": "MobTypeDragonkin",
+   "talents": "-00530501114-500230230050221051",
+   "rotation": "Melee Weave (Max)"
+  },
+  "SpecMage": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13933,
+    "mhImbueId": 20750,
+    "mhWeaponImbueId": 277502,
+    "elixirIds": [
+     13454,
+     250348,
+     250341,
+     250329
+    ],
+    "resourcePotId": 13444
+   },
+   "raidBuffs": {
+    "prayerOfSpirit": true,
+    "arcaneIntellect": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "moonkinAura": true
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 2,
+    "manaTideTotems": 1,
+    "darkInspiration": 5
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "curseOfElements": true,
+    "judgementOfWisdom": true
+   },
+   "player": {
+    "profession1": "Engineering",
+    "profession2": "Tailoring",
+    "distanceFromTarget": 20,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "channelClipDelayMs": 100,
+    "channelClipDelayMaxMs": 250
+   },
+   "specOptions": {
+    "classOptions": {
+     "defaultMageArmor": "MageArmorMageArmor"
+    }
+   },
+   "tanks": false,
+   "talents": "050205223101311531-5500003-003",
+   "rotation": "Arcane"
+  },
+  "SpecHolyPaladin": {
+   "consumables": {
+    "foodId": 250066,
+    "resourcePotId": 13444
+   },
+   "raidBuffs": {
+    "$expr": "x()"
+   },
+   "partyBuffs": {
+    "$expr": "b()"
+   },
+   "individualBuffs": {
+    "$expr": "S()"
+   },
+   "debuffs": {},
+   "player": {
+    "profession1": "Enchanting",
+    "distanceFromTarget": 20
+   },
+   "specOptions": {
+    "classOptions": {}
+   },
+   "tanks": false,
+   "talents": "55320015022101251-503020005001",
+   "rotation": "Holy Testing"
+  },
+  "SpecProtectionPaladin": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13935,
+    "conjuredId": 12662,
+    "explosiveId": 18588,
+    "mhImbueId": 20750,
+    "elixirIds": [
+     21546,
+     13454,
+     250335,
+     250341,
+     13445,
+     250350,
+     13452
+    ],
+    "extraIds": [
+     10646,
+     12460
+    ],
+    "defensivePotId": 13455
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "shadowProtection": true,
+    "graceOfAirTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1,
+    "leaderOfThePack": true
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1,
+    "greaterBlessingOfWisdom": 1,
+    "thorns": true
+   },
+   "debuffs": {
+    "judgementOfTheCrusader": 1,
+    "judgementOfLight": true,
+    "judgementOfWisdom": true,
+    "curseOfElements": true,
+    "curseOfRecklessness": true,
+    "faerieFire": true,
+    "exposeArmor": true,
+    "sunderArmor": true,
+    "giftOfArthas": true,
+    "demoralizingShout": true,
+    "insectSwarm": true
+   },
+   "player": {
+    "race": "RaceHuman",
+    "profession1": "Engineering",
+    "profession2": "Enchanting",
+    "distanceFromTarget": 5,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "inFrontOfTarget": true,
+    "healingModel": {
+     "hps": 550,
+     "cadenceSeconds": 0.63,
+     "cadenceVariation": 1.45,
+     "absorbFrac": 0.033,
+     "burstWindow": 6,
+     "inspirationUptime": 0.53
+    }
+   },
+   "specOptions": {
+    "classOptions": {}
+   },
+   "tanks": true,
+   "talents": "-05302102313501531-50233000201",
+   "rotation": "Default"
+  },
+  "SpecRetributionPaladin": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13933,
+    "conjuredId": 12662,
+    "explosiveId": 284868,
+    "mhImbueId": 3824,
+    "elixirIds": [
+     21546,
+     13452,
+     250329,
+     13454,
+     250341
+    ],
+    "extraIds": [
+     8410,
+     10646,
+     12217,
+     18269,
+     12460,
+     12451
+    ],
+    "resourcePotId": 13444,
+    "offensivePotId": 250937
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "strengthOfEarthTotem": 1,
+    "graceOfAirTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1,
+    "leaderOfThePack": true
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "judgementOfLight": true,
+    "judgementOfWisdom": true,
+    "curseOfElements": true,
+    "curseOfRecklessness": true,
+    "faerieFire": true,
+    "exposeArmor": true,
+    "sunderArmor": true
+   },
+   "player": {
+    "race": "RaceHuman",
+    "profession1": "Engineering",
+    "profession2": "Blacksmithing",
+    "distanceFromTarget": 25,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350
+   },
+   "specOptions": {
+    "classOptions": {}
+   },
+   "tanks": false,
+   "talents": "050050002-503-05233011201301351",
+   "rotation": "Default"
+  },
+  "SpecDpsPriest": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13935,
+    "conjuredId": 12662,
+    "mhImbueId": 20750,
+    "elixirIds": [
+     9264,
+     13454,
+     250341,
+     250337,
+     250335
+    ],
+    "extraIds": [
+     8423
+    ],
+    "resourcePotId": 13444,
+    "offensivePotId": 250937
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "moonkinAura": true
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "judgementOfTheCrusader": 1,
+    "judgementOfWisdom": true,
+    "curseOfElements": true
+   },
+   "player": {
+    "race": "RaceHuman",
+    "profession1": "Enchanting",
+    "profession2": "Tailoring",
+    "distanceFromTarget": 20,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "channelClipDelayMs": 100,
+    "channelClipDelayMaxMs": 250
+   },
+   "specOptions": {
+    "classOptions": {
+     "armor": "InnerFire",
+     "preShadowform": true
+    }
+   },
+   "tanks": false,
+   "talents": "00530200103-3-50042201251312051",
+   "rotation": "Default"
+  },
+  "SpecHealerPriest": {
+   "consumables": {
+    "foodId": 249870,
+    "conjuredId": 12662,
+    "mhImbueId": 20747,
+    "elixirIds": [
+     250351,
+     250328,
+     250341,
+     250333
+    ],
+    "resourcePotId": 13444
+   },
+   "raidBuffs": {
+    "$expr": "A()"
+   },
+   "partyBuffs": {
+    "$expr": "k()"
+   },
+   "individualBuffs": {
+    "$expr": "j()"
+   },
+   "debuffs": {},
+   "player": {
+    "profession1": "Tailoring",
+    "profession2": "Enchanting",
+    "distanceFromTarget": 20
+   },
+   "specOptions": {
+    "prayerOfMendingJumps": 5,
+    "holyNovaHealTargets": 5,
+    "classOptions": {
+     "armor": "InnerFire"
+    }
+   },
+   "tanks": false,
+   "talents": "00500502103-33505003030121531",
+   "rotation": "Disc Testing"
+  },
+  "SpecRogue": {
+   "consumables": {
+    "flaskId": 274274,
+    "foodId": 250072,
+    "conjuredId": 7676,
+    "mhImbueId": 12643,
+    "ohImbueId": 12404,
+    "mhWeaponImbueId": 8928,
+    "ohWeaponImbueId": 8985,
+    "elixirIds": [
+     13452,
+     250335,
+     9206
+    ],
+    "extraIds": [
+     12460,
+     8412,
+     12217
+    ],
+    "offensivePotId": 250943
+   },
+   "raidBuffs": {
+    "markOfTheWild": true,
+    "strengthOfEarthTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1,
+    "leaderOfThePack": true,
+    "graceOfAirTotem": 1,
+    "powerWordFortitude": true
+   },
+   "partyBuffs": {},
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1
+   },
+   "debuffs": {
+    "curseOfRecklessness": true,
+    "giftOfArthas": true,
+    "sunderArmor": true,
+    "curseOfElements": true
+   },
+   "player": {
+    "distanceFromTarget": 5
+   },
+   "specOptions": {
+    "classOptions": {}
+   },
+   "tanks": false,
+   "talents": "00530320201-3200132202012321551",
+   "rotation": "Direct APL"
+  },
+  "SpecElementalShaman": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13935,
+    "conjuredId": 12662,
+    "mhImbueId": 20750,
+    "elixirIds": [
+     250343,
+     6373,
+     13454,
+     250338,
+     250341,
+     250335
+    ],
+    "extraIds": [
+     8423
+    ],
+    "resourcePotId": 13444,
+    "offensivePotId": 250937
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "moonkinAura": true
+   },
+   "partyBuffs": {
+    "darkInspiration": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "judgementOfWisdom": true,
+    "curseOfElements": true
+   },
+   "player": {
+    "race": "RaceWindshaperSkyborne",
+    "profession1": "Leatherworking",
+    "profession2": "Enchanting",
+    "distanceFromTarget": 20,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350,
+    "healingModel": {}
+   },
+   "specOptions": {
+    "classOptions": {}
+   },
+   "tanks": false,
+   "talents": "3500331023101351-04-053150001001",
+   "rotation": "Default"
+  },
+  "SpecEnhancementShaman": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 250067,
+    "conjuredId": 12662,
+    "explosiveId": 260814,
+    "mhImbueId": 3824,
+    "elixirIds": [
+     250341,
+     250343,
+     13454,
+     9264,
+     13452,
+     9088,
+     250329,
+     6373
+    ],
+    "extraIds": [
+     10646,
+     12217,
+     12460,
+     8410,
+     12451
+    ],
+    "resourcePotId": 13444
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "prayerOfSpirit": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "strengthOfEarthTotem": 1,
+    "graceOfAirTotem": 1,
+    "windfuryTotem": true,
+    "battleShout": 1,
+    "leaderOfThePack": true,
+    "moonkinAura": true
+   },
+   "partyBuffs": {},
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "huntersMark": true,
+    "judgementOfWisdom": true,
+    "curseOfElements": true,
+    "curseOfRecklessness": true,
+    "faerieFire": true,
+    "exposeArmor": true,
+    "sunderArmor": true,
+    "giftOfArthas": true
+   },
+   "player": {
+    "race": "RaceDwarf",
+    "profession1": "Engineering",
+    "profession2": "Leatherworking",
+    "distanceFromTarget": 5,
+    "reactionTimeMs": 100,
+    "healingModel": {}
+   },
+   "specOptions": {
+    "classOptions": {
+     "imbueMh": "WindfuryWeapon",
+     "imbueMhSwap": "WindfuryWeapon"
+    }
+   },
+   "tanks": false,
+   "mobType": "MobTypeMechanical",
+   "talents": "053303102-055030110051212151-01",
+   "rotation": "Default"
+  },
+  "SpecRestorationShaman": {
+   "consumables": {
+    "flaskId": 13511,
+    "foodId": 249870,
+    "conjuredId": 12662,
+    "mhImbueId": 20747,
+    "elixirIds": [
+     250333,
+     250337,
+     250341,
+     250329
+    ],
+    "resourcePotId": 13444
+   },
+   "raidBuffs": {
+    "$expr": "O()"
+   },
+   "partyBuffs": {
+    "$expr": "D()"
+   },
+   "individualBuffs": {
+    "$expr": "k()"
+   },
+   "debuffs": {},
+   "player": {
+    "profession1": "Leatherworking",
+    "profession2": "Enchanting",
+    "distanceFromTarget": 20
+   },
+   "specOptions": {
+    "classOptions": {}
+   },
+   "tanks": false,
+   "talents": "--5533523315513151",
+   "rotation": "Chain Heal"
+  },
+  "SpecWarlock": {
+   "consumables": {
+    "flaskId": 13512,
+    "foodId": 13935,
+    "conjuredId": 12662,
+    "explosiveId": 18588,
+    "mhImbueId": 20750,
+    "mhWeaponImbueId": 13701,
+    "elixirIds": [
+     9264,
+     6373
+    ],
+    "offensivePotId": 250937
+   },
+   "raidBuffs": {
+    "arcaneIntellect": true,
+    "markOfTheWild": true,
+    "powerWordFortitude": true,
+    "prayerOfSpirit": true,
+    "moonkinAura": true
+   },
+   "partyBuffs": {
+    "manaSpringTotem": 1
+   },
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfWisdom": 1
+   },
+   "debuffs": {
+    "judgementOfWisdom": true
+   },
+   "player": {
+    "profession1": "Engineering",
+    "profession2": "Tailoring",
+    "distanceFromTarget": 20,
+    "channelClipDelayMs": 100,
+    "channelClipDelayMaxMs": 250
+   },
+   "specOptions": {
+    "classOptions": {
+     "armor": "DemonArmor",
+     "curseOptions": "Elements",
+     "sacrificedDemon": "Succubus",
+     "summon": "Imp",
+     "soulShards": 32
+    }
+   },
+   "tanks": false,
+   "talents": "011-0305003201220301351-0050055003",
+   "rotation": "Demo (Fire Brand)"
+  },
+  "SpecDpsWarrior": {
+   "consumables": {
+    "flaskId": 274274,
+    "foodId": 20452,
+    "explosiveId": 260814,
+    "mhImbueId": 12643,
+    "ohImbueId": 12404,
+    "elixirIds": [
+     13452
+    ],
+    "extraIds": [
+     10646,
+     12451,
+     12460,
+     5206,
+     8410,
+     12217
+    ],
+    "resourcePotId": 13442
+   },
+   "raidBuffs": {
+    "powerWordFortitude": true,
+    "markOfTheWild": true,
+    "strengthOfEarthTotem": 1,
+    "windfuryTotem": true,
+    "graceOfAirTotem": 1,
+    "leaderOfThePack": true
+   },
+   "partyBuffs": {},
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1
+   },
+   "debuffs": {
+    "giftOfArthas": true,
+    "exposeArmor": true,
+    "faerieFire": true,
+    "sunderArmor": true,
+    "curseOfRecklessness": true
+   },
+   "player": {
+    "race": "RaceOrc",
+    "profession1": "Engineering",
+    "profession2": "Blacksmithing",
+    "distanceFromTarget": 25,
+    "reactionTimeMs": 150,
+    "reactionTimeMaxMs": 350
+   },
+   "specOptions": {
+    "classOptions": {
+     "queueDelay": 250,
+     "startingRage": 50,
+     "useBattleShout": true,
+     "defaultStance": "WarriorStanceBerserker",
+     "hasBsT2": false,
+     "stanceSnapshot": true
+    }
+   },
+   "tanks": false,
+   "talents": "30303213102-050530035122100231",
+   "rotation": "Fury"
+  },
+  "SpecProtectionWarrior": {
+   "consumables": {
+    "flaskId": 274275,
+    "foodId": 20452,
+    "conjuredId": 9421,
+    "explosiveId": 260814,
+    "mhImbueId": 12643,
+    "elixirIds": [
+     13452,
+     9088,
+     250335,
+     13445
+    ],
+    "extraIds": [
+     10646,
+     17048,
+     12451,
+     12460,
+     5206,
+     8410,
+     12217
+    ],
+    "offensivePotId": 250943
+   },
+   "raidBuffs": {
+    "powerWordFortitude": true,
+    "markOfTheWild": true,
+    "strengthOfEarthTotem": 1,
+    "windfuryTotem": true,
+    "graceOfAirTotem": 1,
+    "leaderOfThePack": true,
+    "shadowProtection": true
+   },
+   "partyBuffs": {},
+   "individualBuffs": {
+    "greaterBlessingOfKings": true,
+    "greaterBlessingOfMight": 1
+   },
+   "debuffs": {
+    "curseOfRecklessness": true,
+    "faerieFire": true,
+    "exposeArmor": true,
+    "insectSwarm": true,
+    "curseOfWeakness": true,
+    "vindication": true
+   },
+   "player": {
+    "race": "RaceOrc",
+    "profession1": "Engineering",
+    "profession2": "Blacksmithing",
+    "distanceFromTarget": 0,
+    "healingModel": {
+     "hps": 550,
+     "cadenceSeconds": 0.63,
+     "cadenceVariation": 1.45,
+     "absorbFrac": 0.033,
+     "burstWindow": 6,
+     "inspirationUptime": 0.53
+    }
+   },
+   "specOptions": {
+    "classOptions": {
+     "queueDelay": 250,
+     "startingRage": 0,
+     "useBattleShout": true,
+     "defaultStance": "WarriorStanceDefensive",
+     "hasBsT2": false,
+     "stanceSnapshot": true
+    }
+   },
+   "tanks": false,
+   "talents": "05-05050005-150531120300001351",
+   "rotation": "Generic"
+  }
+ }
+}

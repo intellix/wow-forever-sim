@@ -1,0 +1,360 @@
+import { Pending, component$, Fragment, useContext, useSignal, useTask$, useVisibleTask$, type QRL } from '@qwik.dev/core';
+import { SLOTS, SLOT_LABELS, CLASS_NAMES, type BuildConfig, type GearEntry } from '~/lib/types';
+import { displayStats, enchantsForSlot, isAbsentItem, enchantStatList, formatStats, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
+import { ItemDbContext } from '~/lib/workspace';
+import { ItemIcon } from './ItemIcon';
+import { ItemTooltip } from './ItemTooltip';
+import { ItemPicker } from './ItemPicker';
+import { RotateCcw } from './icons';
+import { GearPresetSelect } from './PresetBar';
+import { PresetSkeleton } from './Skeletons';
+
+interface GearPanelProps {
+  config: BuildConfig;
+  imported: Pick<BuildConfig, 'gear' | 'talents'> | null;
+  onChange$: QRL<(gear: Array<GearEntry | null>) => void>;
+}
+
+interface EnchantOption {
+  effectId: number;
+  name: string;
+  stats: Record<string, number>;
+}
+
+// Forever has necklace enchants too.
+const ENCHANTABLE = new Set([0, 1, 2, 3, 4, 5, 6, 8, 9, 14, 15, 16]);
+// First slot of each gear group after armor: rings, trinkets, weapons.
+const GROUP_STARTS = new Set([10, 12, 14]);
+
+// What an enchant gives, as the chips name it: its stats (Spell Power and
+// Armor merged as displayed), or "Special effect" for a proc like Crusader.
+const SPECIAL = 'Special effect';
+const enchantTraits = (e: EnchantOption): string[] => {
+  const stats = displayStats(e.stats).map(([n]) => n);
+  return stats.length ? stats : [SPECIAL];
+};
+const statValue = (e: EnchantOption, stat: string) => displayStats(e.stats).find(([n]) => n === stat)?.[1] ?? 0;
+
+// Enchant list for one slot: a search, and a chip per stat the slot's
+// enchants give (only those), to narrow it to, say, every Intellect one.
+const EnchantPicker = component$<{
+  slotIndex: number;
+  itemId: number;
+  hasEnchant: boolean;
+  onPick$: QRL<(effectId: number | undefined) => void>;
+  onClose$: QRL<() => void>;
+}>(({ slotIndex, itemId, hasEnchant, onPick$, onClose$ }) => {
+  const options = useSignal<EnchantOption[] | null>(null);
+  const query = useSignal('');
+  const stat = useSignal<string | null>(null);
+  const inputRef = useSignal<HTMLInputElement>();
+
+  useTask$(async () => {
+    options.value = await enchantsForSlot(slotIndex, itemId);
+  });
+  // eslint-disable-next-line qwik/no-use-visible-task -- focus the search box on open
+  useVisibleTask$(() => inputRef.value?.focus());
+
+  const all = options.value ?? [];
+  // Chips: every stat some enchant here gives, the most common first.
+  const counts = new Map<string, number>();
+  for (const e of all) for (const t of enchantTraits(e)) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const chips = [...counts.entries()].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]));
+  const q = query.value.trim().toLowerCase();
+  const picked = stat.value;
+  const shown = all
+    .filter(e => !picked || enchantTraits(e).includes(picked))
+    .filter(e => !q || e.name.toLowerCase().includes(q) || formatStats(e.stats).toLowerCase().includes(q))
+    // With a stat picked, the most of it first.
+    .sort((x, y) => (picked && picked !== SPECIAL ? statValue(y, picked) - statValue(x, picked) : 0));
+
+  return (
+    <>
+      <div class="fixed inset-0 z-30" onClick$={onClose$} />
+      <div class="absolute inset-x-2 top-full z-40 mt-1 rounded-lg border border-slate-700 bg-slate-900 shadow-2xl">
+        <input
+          ref={inputRef}
+          bind:value={query}
+          placeholder="Search enchants…"
+          class="w-full rounded-t-lg border-b border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-hidden placeholder:text-gray-400"
+        />
+        {chips.length > 1 && (
+          <div class="flex flex-wrap gap-1 border-b border-slate-800 px-2.5 py-2">
+            {chips.map(([name, n]) => (
+              <button
+                key={name}
+                onClick$={() => (stat.value = stat.value === name ? null : name)}
+                class={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
+                  picked === name ? 'border-emerald-500 bg-emerald-900/40 text-emerald-200' : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+                }`}
+                title={`${n} enchant${n === 1 ? '' : 's'} with ${name}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+        <ul class="max-h-64 overflow-y-auto">
+          {hasEnchant && !picked && !q && (
+            <li>
+              <button onClick$={() => onPick$(undefined)} class="w-full px-3 py-2 text-left text-xs text-slate-400 hover:bg-slate-800">
+                Remove enchant
+              </button>
+            </li>
+          )}
+          {shown.map(e => (
+            <li key={e.effectId}>
+              <button onClick$={() => onPick$(e.effectId)} class="w-full px-3 py-2 text-left hover:bg-slate-800">
+                <span class="block text-xs text-emerald-300">{e.name}</span>
+                <span class="block text-[10px] text-slate-400">{formatStats(e.stats)}</span>
+              </button>
+            </li>
+          ))}
+          {!options.value && <li class="px-3 py-2 text-xs text-slate-500">Loading enchants…</li>}
+          {options.value && !shown.length && <li class="px-3 py-2 text-xs text-slate-500">No enchants match.</li>}
+        </ul>
+      </div>
+    </>
+  );
+});
+
+// How a slot differs from the imported gear: another item (or none), or the
+// same item with another enchant.
+type SlotChange = 'item' | 'enchant' | null;
+function slotChange(now: GearEntry | null, was: GearEntry | null | undefined): SlotChange {
+  if (was === undefined) return null; // nothing imported to compare with
+  if ((now?.id ?? 0) !== (was?.id ?? 0)) return 'item';
+  if ((now?.enchant ?? 0) !== (was?.enchant ?? 0)) return 'enchant';
+  return null;
+}
+
+const GearSlot = component$<{
+  slotIndex: number;
+  entry: GearEntry | null;
+  item: WowItem | null;
+  enchant: WowEnchant | null;
+  classId: number;
+  race: string;
+  loading: boolean;
+  /** What this slot held when imported; undefined for a build with no import. */
+  imported?: GearEntry | null;
+  /** The imported item and enchant, in words, for the revert button. */
+  importedLabel?: string;
+  onChange$: QRL<(next: GearEntry | null) => void>;
+}>(({ slotIndex, entry, item, enchant, classId, race, loading, imported, importedLabel, onChange$ }) => {
+  const open = useSignal(false);
+  const enchantOpen = useSignal(false);
+
+  const label = SLOT_LABELS[SLOTS[slotIndex]];
+  const enchantStats = enchant ? formatStats(enchantStatList(enchant)) : '';
+  const change = slotChange(entry, imported);
+
+  return (
+    <div class="group/slot relative flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-800/60">
+      {/* Changed from the import: an accent on the row's edge. */}
+      {change && <span class="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-amber-400/80" aria-hidden="true" />}
+      {/* Icon doubles as the Change button; pencil hint on hover. */}
+      <button
+        onClick$={() => {
+          open.value = !open.value;
+          enchantOpen.value = false;
+        }}
+        class="relative shrink-0 rounded-sm"
+        title={item ? `Change ${label}` : `Add ${label}`}
+      >
+        <ItemIcon item={item} size={48} />
+        <span class="absolute inset-0 hidden items-center justify-center rounded-sm bg-slate-950/70 group-hover/slot:flex">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            class="text-sky-300"
+          >
+            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+          </svg>
+        </span>
+      </button>
+
+      <div class="min-w-0 flex-1">
+        <div class="text-[10px] font-semibold uppercase leading-tight tracking-wide text-slate-500">
+          {label}
+          {change && (
+            <span class="ml-1.5 font-medium normal-case tracking-normal text-amber-300/90" title={`Imported: ${importedLabel}`}>
+              {change === 'enchant' ? 'enchant changed' : 'changed'}
+            </span>
+          )}
+        </div>
+        <div class="truncate text-sm leading-tight">
+          {item ? (
+            <ItemTooltip item={item} side="left">
+              <button
+                class="font-medium hover:underline"
+                style={{ color: QUALITY_COLORS[item.quality] ?? '#9d9d97' }}
+                title={`Change ${label}`}
+                onClick$={() => {
+                  open.value = !open.value;
+                  enchantOpen.value = false;
+                }}
+              >
+                {item.name}
+              </button>
+            </ItemTooltip>
+          ) : loading ? (
+            <span class="inline-block h-3.5 w-32 animate-pulse rounded-sm bg-slate-700/70 align-middle" />
+          ) : (
+            <span class="italic text-slate-500">empty</span>
+          )}
+        </div>
+        {/* Enchant line: click to open the picker, like a second edit affordance. */}
+        <div class="mt-0.5 h-4 truncate text-xs leading-tight">
+          {enchant ? (
+            <ItemTooltip item={null} enchant={enchant} side="left">
+              <button
+                onClick$={() => {
+                  enchantOpen.value = !enchantOpen.value;
+                  open.value = false;
+                }}
+                class="truncate text-emerald-400 hover:text-emerald-300 hover:underline"
+                title="Change enchant"
+              >
+                {enchant.name}
+                {enchantStats && (
+                  <span class="text-emerald-600/80"> ({enchantStats})</span>
+                )}
+              </button>
+            </ItemTooltip>
+          ) : item && ENCHANTABLE.has(slotIndex) ? (
+            <button
+              onClick$={() => {
+                enchantOpen.value = !enchantOpen.value;
+                open.value = false;
+              }}
+              class="text-slate-500 underline decoration-dotted hover:text-emerald-400"
+            >
+              + add enchant
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Revert to the imported item and enchant: on hover (always, on a touch screen), beside Clear. */}
+      {change && (
+        <button
+          onClick$={() => onChange$(imported ? { ...imported } : null)}
+          class="shrink-0 self-center rounded-sm p-1 text-slate-500 opacity-0 transition-opacity hover:text-amber-300 group-hover/slot:opacity-100 pointer-coarse:opacity-100"
+          title={`Back to the imported ${importedLabel}`}
+          aria-label={`Revert ${label} to the imported gear`}
+        >
+          <RotateCcw class="h-3.5 w-3.5" />
+        </button>
+      )}
+
+      {/* Clear: on hover (always, on a touch screen), compact. */}
+      {item && (
+        <button
+          onClick$={() => onChange$(null)}
+          class="shrink-0 self-center rounded-sm px-1 text-slate-600 opacity-0 transition-opacity hover:text-rose-400 group-hover/slot:opacity-100 pointer-coarse:opacity-100"
+          title={`Remove ${label}`}
+        >
+          ✕
+        </button>
+      )}
+
+      {open.value && (
+        <ItemPicker
+          slotIndex={slotIndex}
+          classId={classId}
+          race={race}
+          label={label}
+          onPick$={r => {
+            // Item swaps keep the enchant when the new item can hold it.
+            onChange$({ id: r.id, enchant: entry?.enchant });
+            open.value = false;
+          }}
+          onClose$={() => (open.value = false)}
+        />
+      )}
+      {enchantOpen.value && entry && (
+        <EnchantPicker
+          slotIndex={slotIndex}
+          itemId={entry.id}
+          hasEnchant={!!entry.enchant}
+          onPick$={effectId => {
+            onChange$(effectId ? { id: entry.id, enchant: effectId } : { id: entry.id });
+            enchantOpen.value = false;
+          }}
+          onClose$={() => (enchantOpen.value = false)}
+        />
+      )}
+    </div>
+  );
+});
+
+export const GearPanel = component$<GearPanelProps>(({ config, imported, onChange$ }) => {
+  const db = useContext(ItemDbContext);
+  const className = CLASS_NAMES[config.classId] ?? '';
+  // The imported entry per slot, when there's an import to compare with.
+  const importedAt = (i: number): GearEntry | null | undefined => (imported ? (imported.gear[i] ?? null) : undefined);
+  const changed = SLOTS.filter((_, i) => slotChange(config.gear[i] ?? null, importedAt(i))).length;
+  const describe = (e: GearEntry | null | undefined) => {
+    if (!e) return 'empty slot';
+    const name = db.value?.itemsById.get(e.id)?.name ?? `item #${e.id}`;
+    const ench = e.enchant ? db.value?.enchantsById.get(e.enchant)?.name : undefined;
+    return ench ? `${name} (${ench})` : `${name}, no enchant`;
+  };
+
+  return (
+    <div class="relative">
+      <div class="mb-3 flex min-h-9 items-center justify-between gap-4">
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-400">
+          Gear {className && <span class="font-normal normal-case text-slate-500">· {className}</span>}
+          {changed > 0 && (
+            <span class="ml-2 font-normal normal-case tracking-normal text-amber-300/90" title="Slots that differ from the imported gear; hover one to revert it">
+              · {changed} changed from import
+            </span>
+          )}
+        </h3>
+        <Pending delay={120} fallback$={() => <PresetSkeleton />}>
+          <GearPresetSelect config={config} imported={imported} onApplyGear$={items => onChange$(items)} />
+        </Pending>
+      </div>
+      <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+        {SLOTS.map((slot, i) => {
+          const entry = config.gear[i] ?? null;
+          const item = db.value && entry ? (db.value.itemsById.get(entry.id) ?? null) : null;
+          const enchant = db.value && entry?.enchant ? (db.value.enchantsById.get(entry.enchant) ?? null) : null;
+          return (
+            <Fragment key={slot}>
+              {/* A faint full-width rule starts each group (rings, trinkets,
+                  weapons), spanning both columns so rows stay aligned. */}
+              {GROUP_STARTS.has(i) && <div class="my-2.5 h-px bg-slate-700/25 sm:col-span-2" />}
+              <div class="relative">
+                <GearSlot
+                  slotIndex={i}
+                  entry={entry}
+                  item={item}
+                  enchant={enchant}
+                  classId={config.classId}
+                  race={config.race}
+                  loading={!!entry && !item && !isAbsentItem(entry.id)}
+                  imported={importedAt(i)}
+                  importedLabel={describe(importedAt(i))}
+                  onChange$={next => {
+                    const nextGear = [...config.gear];
+                    nextGear[i] = next;
+                    onChange$(nextGear);
+                  }}
+                />
+              </div>
+            </Fragment>
+          );
+        })}
+      </div>
+    </div>
+  );
+});

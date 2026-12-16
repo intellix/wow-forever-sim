@@ -1,0 +1,4 @@
+project_id = "guild-forge"
+
+[functions.armory-proxy]
+verify_jwt = false

@@ -1,0 +1,383 @@
+// Settings section: encounter setup, consumables and raid buffs — the same
+// controls the upstream sim exposes, feeding SimSettings on the build.
+
+import { component$, Slot, useContext, useSignal, type QRL } from '@qwik.dev/core';
+import type { SimSettings } from '~/lib/types';
+import { specSettings } from '~/lib/types';
+import type { SpecInfo } from '~/lib/specs';
+import { consumableSummary, consumablesOfType, itemIconUrl, type Consumable } from '~/lib/wowDb';
+import { PresetMenu, type MenuOption } from './PresetMenu';
+import { ItemDbContext } from '~/lib/workspace';
+import { formatFightLength } from '~/lib/runs';
+import { consumableIds } from '~/lib/simRequest';
+import { ChevronDown, Settings2 } from './icons';
+
+interface Props {
+  settings: SimSettings;
+  /** The spec simulated: its defaults, and which consumables it has use for. */
+  spec?: SpecInfo;
+  onChange$: QRL<(s: SimSettings) => void>;
+}
+
+const FIELD = 'mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 text-xs text-slate-100 outline-hidden focus:border-sky-500';
+
+// A consumable as a picker option: its icon, and what it gives.
+const consumableOption = (c: Consumable): MenuOption => ({
+  key: String(c.id),
+  label: c.name,
+  ...(c.icon ? { icon: itemIconUrl(c.icon) } : {}),
+  sub: consumableSummary(c),
+});
+
+// One consumable of a kind (or none), picked from a searchable list.
+const ConsumableSelect = component$<{
+  label: string;
+  value: number;
+  options: Consumable[];
+  onChange$: QRL<(id: number) => void>;
+}>(({ label, value, options, onChange$ }) => (
+  <div class="block text-xs text-slate-400">
+    {label}
+    <PresetMenu
+      title={label}
+      variant="field"
+      searchable={options.length > 5}
+      none="None"
+      options={[{ key: '0', label: 'None' }, ...options.map(consumableOption)]}
+      activeKey={value ? String(value) : '0'}
+      onPick$={key => onChange$(Number(key))}
+    />
+  </div>
+));
+
+// Any number of consumables of a kind (elixirs, and the extras used in the fight).
+const ChipList = component$<{
+  label: string;
+  addLabel: string;
+  ids: number[];
+  options: Consumable[];
+  onChange$: QRL<(ids: number[]) => void>;
+}>(({ label, addLabel, ids, options, onChange$ }) => {
+  const db = useContext(ItemDbContext);
+  return (
+    <div class="sm:col-span-2">
+      <div class="text-xs text-slate-400">{label}</div>
+      <div class="mt-1 flex flex-wrap items-center gap-1.5">
+        {ids.map(id => (
+          <span key={id} class="flex items-center gap-1.5 rounded-sm border border-slate-700 bg-slate-900 py-0.5 pl-1 pr-1 text-xs text-slate-100">
+            {db.value?.consumablesById.get(id)?.icon && (
+              <img src={itemIconUrl(db.value.consumablesById.get(id)!.icon!)} alt="" width={16} height={16} class="h-4 w-4 rounded-sm" />
+            )}
+            {db.value?.consumablesById.get(id)?.name ?? `#${id}`}
+            <button onClick$={() => onChange$(ids.filter(x => x !== id))} class="rounded-sm px-1 text-slate-500 hover:bg-slate-800 hover:text-rose-300" title="Remove">
+              ✕
+            </button>
+          </span>
+        ))}
+        <PresetMenu
+          title={label}
+          variant="add"
+          searchable
+          none={addLabel}
+          options={options.filter(c => !ids.includes(c.id)).map(consumableOption)}
+          activeKey=""
+          onPick$={key => onChange$([...ids, Number(key)])}
+        />
+      </div>
+    </div>
+  );
+});
+
+// Collapsible group with a summary value so the section stays compact.
+const Group = component$<{ title: string; summary: string; defaultOpen?: boolean }>(
+  ({ title, summary, defaultOpen = false }) => {
+    const open = useSignal(defaultOpen);
+    return (
+      <div class="rounded-lg border border-slate-700/70 bg-slate-900/50">
+        <button onClick$={() => (open.value = !open.value)} class="flex w-full items-center justify-between px-3 py-2 text-left">
+          <span class="text-xs font-semibold uppercase tracking-wide text-slate-300">{title}</span>
+          <span class="flex items-center gap-2 text-[11px] text-slate-500">
+            {summary}
+            <ChevronDown class={`h-3.5 w-3.5 transition-transform ${open.value ? 'rotate-180' : ''}`} />
+          </span>
+        </button>
+        {open.value && (
+          <div class="border-t border-slate-700/70 px-3 py-3">
+            <Slot />
+          </div>
+        )}
+      </div>
+    );
+  },
+);
+
+interface BuffOption {
+  key: string;
+  label: string;
+  /** A count (1..max) rather than on/off. */
+  max?: number;
+  /** Regular or improved (by talents), rather than on/off. */
+  tristate?: boolean;
+}
+
+// Checkbox rows for boolean buffs; number-valued buffs get a small count
+// selector (e.g. number of Innervates, Mana Tide totems).
+const BuffList = component$<{
+  options: BuffOption[];
+  values: Record<string, boolean | number>;
+  onChange$: QRL<(values: Record<string, boolean | number>) => void>;
+}>(({ options, values, onChange$ }) => (
+  <div class="grid gap-1.5 sm:grid-cols-2">
+    {options.map(o => {
+      const v = values[o.key];
+      const levels = o.tristate ? ['Regular', 'Improved'] : o.max ? Array.from({ length: o.max }, (_, i) => String(i + 1)) : null;
+      const on = levels ? typeof v === 'number' && v > 0 : v === true;
+      return (
+        <label key={o.key} class="flex items-center justify-between gap-2 text-xs text-slate-300">
+          <span class="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={on}
+              onChange$={(_, el) => onChange$({ ...values, [o.key]: levels ? (el.checked ? 1 : 0) : el.checked })}
+              class="h-3.5 w-3.5 accent-amber-500"
+            />
+            {o.label}
+          </span>
+          {levels && on && (
+            <select
+              onChange$={(_, el) => onChange$({ ...values, [o.key]: Number(el.value) })}
+              class="rounded-sm border border-slate-700 bg-slate-900 py-0.5 pl-1 pr-6 text-[11px] text-slate-200"
+            >
+              {levels.map((label, i) => (
+                <option key={label} value={i + 1} selected={(typeof v === 'number' ? v : 1) === i + 1}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          )}
+        </label>
+      );
+    })}
+  </div>
+));
+
+const RAID_BUFF_OPTS: BuffOption[] = [
+  { key: 'arcaneIntellect', label: 'Arcane Intellect' },
+  { key: 'prayerOfSpirit', label: 'Prayer of Spirit' },
+  { key: 'markOfTheWild', label: 'Mark of the Wild' },
+  { key: 'powerWordFortitude', label: 'Power Word: Fortitude' },
+  { key: 'shadowProtection', label: 'Shadow Protection' },
+  { key: 'battleShout', label: 'Battle Shout', max: 5 },
+  { key: 'trueshotAura', label: 'Trueshot Aura' },
+  { key: 'leaderOfThePack', label: 'Leader of the Pack' },
+  { key: 'moonkinAura', label: 'Moonkin Aura' },
+  { key: 'windfuryTotem', label: 'Windfury Totem' },
+  { key: 'graceOfAirTotem', label: 'Grace of Air Totem', max: 3 },
+  { key: 'strengthOfEarthTotem', label: 'Strength of Earth Totem', max: 3 },
+  { key: 'furiousHowl', label: 'Furious Howl' },
+  { key: 'aspectOfTheWild', label: 'Aspect of the Wild' },
+  { key: 'flametongueTotem', label: 'Flametongue Totem' },
+];
+
+const PARTY_BUFF_OPTS: BuffOption[] = [
+  { key: 'bloodPact', label: 'Blood Pact' },
+  { key: 'devotionAura', label: 'Devotion Aura' },
+  { key: 'manaSpringTotem', label: 'Mana Spring Totem', tristate: true },
+  { key: 'manaTideTotems', label: 'Mana Tide Totems', max: 4 },
+  { key: 'retributionAura', label: 'Retribution Aura' },
+  { key: 'concentrationAura', label: 'Concentration Aura' },
+  { key: 'darkInspiration', label: 'Dark Inspiration (Atiesh)', max: 5 },
+  { key: 'stoneskinTotem', label: 'Stoneskin Totem', tristate: true },
+];
+
+const INDIVIDUAL_BUFF_OPTS: BuffOption[] = [
+  { key: 'greaterBlessingOfKings', label: 'Greater Blessing of Kings' },
+  { key: 'greaterBlessingOfMight', label: 'Greater Blessing of Might', max: 5 },
+  { key: 'greaterBlessingOfWisdom', label: 'Greater Blessing of Wisdom', max: 5 },
+  { key: 'greaterBlessingOfSalvation', label: 'Greater Blessing of Salvation' },
+  { key: 'greaterBlessingOfLight', label: 'Greater Blessing of Light' },
+  { key: 'innervates', label: 'Innervates', max: 4 },
+  { key: 'powerInfusions', label: 'Power Infusions', max: 4 },
+  { key: 'thorns', label: 'Thorns' },
+];
+
+const DEBUFF_OPTS: BuffOption[] = [
+  { key: 'huntersMark', label: "Hunter's Mark" },
+  { key: 'judgementOfTheCrusader', label: 'Judgement of the Crusader', tristate: true },
+  { key: 'judgementOfLight', label: 'Judgement of Light' },
+  { key: 'judgementOfWisdom', label: 'Judgement of Wisdom' },
+  { key: 'curseOfElements', label: 'Curse of the Elements' },
+  { key: 'curseOfRecklessness', label: 'Curse of Recklessness' },
+  { key: 'faerieFire', label: 'Faerie Fire' },
+  { key: 'sunderArmor', label: 'Sunder Armor' },
+  { key: 'exposeArmor', label: 'Expose Armor' },
+  { key: 'giftOfArthas', label: 'Gift of Arthas' },
+  { key: 'scorpidSting', label: 'Scorpid Sting' },
+  { key: 'insectSwarm', label: 'Insect Swarm' },
+  { key: 'curseOfWeakness', label: 'Curse of Weakness' },
+  { key: 'demoralizingShout', label: 'Demoralizing Shout' },
+  { key: 'demoralizingRoar', label: 'Demoralizing Roar' },
+  { key: 'thunderClap', label: 'Thunder Clap' },
+  { key: 'vindication', label: 'Vindication' },
+];
+
+const buffSummary = (rec: Record<string, boolean | number>) =>
+  String(Object.values(rec).filter(v => v === true || (typeof v === 'number' && v > 0)).length);
+
+export const SettingsPanel = component$<Props>(({ settings, spec, onChange$ }) => {
+  const db = useContext(ItemDbContext);
+  const consumables = (...types: number[]) =>
+    db.value ? types.flatMap(t => consumablesOfType(db.value!, t)).sort((a, b) => a.name.localeCompare(b.name)) : [];
+
+  const inUse = consumableIds(settings).length;
+  const consumablesSummary = inUse ? `${inUse} in use` : 'none';
+  // Off-hand and defensive picks only where they can matter (or are set).
+  const melee = spec?.role === 'melee' || spec?.role === 'tank';
+  const showOffHand = melee || !!settings.ohImbueId || !!settings.ohWeaponImbueId;
+  const showDefensive = spec?.role === 'tank' || !!settings.defensivePotId;
+  const resourcePotLabel = spec?.classId === 1 || spec?.key === 'SpecFeralBearDruid' ? 'Rage potion' : spec?.key === 'SpecRogue' ? 'Resource potion' : 'Mana potion';
+
+  return (
+    // flex + gap, not space-y: Qwik parks collapsed groups' slot content in a
+    // trailing <q:template>, which would break space-y's :last-child rule.
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center gap-2">
+        <Settings2 class="h-4 w-4 text-emerald-400" />
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Settings</h3>
+      </div>
+
+      <Group
+        title="Encounter"
+        summary={`${formatFightLength(settings.fightLengthSec)} ± ${settings.fightLengthVariation}s · target lvl ${settings.targetLevel}`}
+        defaultOpen
+      >
+        {/* Fight length itself is set next to Simulate. */}
+        <div class="grid grid-cols-2 gap-3">
+          <label class="block text-xs text-slate-400">
+            Length variation (±s)
+            <input
+              type="number"
+              min={0}
+              max={120}
+              value={settings.fightLengthVariation}
+              onInput$={(_, el) => onChange$({ ...settings, fightLengthVariation: Math.max(0, Number(el.value) || 0) })}
+              class={`${FIELD} px-2`}
+            />
+          </label>
+          <label class="block text-xs text-slate-400">
+            Target level
+            <select onChange$={(_, el) => onChange$({ ...settings, targetLevel: Number(el.value) })} class={`${FIELD} pl-2 pr-7`}>
+              {[60, 61, 62, 63].map(l => (
+                <option key={l} value={l} selected={settings.targetLevel === l}>
+                  {`${l}${l === 63 ? ' (boss)' : ''}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </Group>
+
+      <Group title="Consumables" summary={consumablesSummary}>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <ConsumableSelect label="Flask" value={settings.flaskId} options={consumables(2)} onChange$={id => onChange$({ ...settings, flaskId: id })} />
+          <ConsumableSelect label="Food" value={settings.foodId} options={consumables(3)} onChange$={id => onChange$({ ...settings, foodId: id })} />
+          {/* Elixirs stack, so any number of them. */}
+          <ChipList label="Elixirs" addLabel="+ Add elixir…" ids={settings.elixirIds ?? []} options={consumables(11)} onChange$={ids => onChange$({ ...settings, elixirIds: ids })} />
+          <ConsumableSelect
+            label={showOffHand ? 'Main-hand oil / stone' : 'Weapon oil / stone'}
+            value={settings.mhImbueId ?? 0}
+            options={consumables(6)}
+            onChange$={id => onChange$({ ...settings, mhImbueId: id })}
+          />
+          <ConsumableSelect
+            label={showOffHand ? 'Main-hand imbue (poison, scroll…)' : 'Weapon imbue (scroll, firestone…)'}
+            value={settings.mhWeaponImbueId ?? 0}
+            options={consumables(13)}
+            onChange$={id => onChange$({ ...settings, mhWeaponImbueId: id })}
+          />
+          {showOffHand && (
+            <>
+              <ConsumableSelect label="Off-hand oil / stone" value={settings.ohImbueId ?? 0} options={consumables(6)} onChange$={id => onChange$({ ...settings, ohImbueId: id })} />
+              <ConsumableSelect
+                label="Off-hand imbue (poison, scroll…)"
+                value={settings.ohWeaponImbueId ?? 0}
+                options={consumables(13)}
+                onChange$={id => onChange$({ ...settings, ohWeaponImbueId: id })}
+              />
+            </>
+          )}
+          <ConsumableSelect
+            label="Offensive potion"
+            value={settings.offensivePotId}
+            options={consumables(1)}
+            onChange$={id => onChange$({ ...settings, offensivePotId: id })}
+          />
+          <ConsumableSelect
+            label={resourcePotLabel}
+            value={settings.resourcePotId}
+            options={consumables(1)}
+            onChange$={id => onChange$({ ...settings, resourcePotId: id })}
+          />
+          {showDefensive && (
+            <ConsumableSelect
+              label="Defensive potion"
+              value={settings.defensivePotId ?? 0}
+              options={consumables(1)}
+              onChange$={id => onChange$({ ...settings, defensivePotId: id })}
+            />
+          )}
+          <ConsumableSelect
+            label="Rune / healthstone / tea"
+            value={settings.conjuredId ?? 0}
+            options={consumables(12)}
+            onChange$={id => onChange$({ ...settings, conjuredId: id })}
+          />
+          <ConsumableSelect label="Explosive" value={settings.explosiveId ?? 0} options={consumables(5)} onChange$={id => onChange$({ ...settings, explosiveId: id })} />
+          <ConsumableSelect label="Scroll" value={settings.scrollId} options={consumables(4)} onChange$={id => onChange$({ ...settings, scrollId: id })} />
+          <ChipList
+            label="Other (Juju, sapper charges, chili…)"
+            addLabel="+ Add…"
+            ids={settings.extraIds ?? []}
+            options={consumables(0, 7, 3, 5)}
+            onChange$={ids => onChange$({ ...settings, extraIds: ids })}
+          />
+        </div>
+        <p class="mt-2 text-[11px] text-slate-500">
+          Starts with wowsims.com's {spec?.name ?? ''} defaults, so numbers compare with theirs. Potions are used on cooldown.
+          {spec && (
+            <>
+              {' '}
+              <button
+                onClick$={() => onChange$({ ...settings, ...specSettings(spec.key) })}
+                class="text-sky-400 underline decoration-sky-700 hover:text-sky-300"
+                title="Consumables, buffs and debuffs back to the spec's defaults; the encounter stays"
+              >
+                Reset to these defaults
+              </button>
+            </>
+          )}
+        </p>
+      </Group>
+
+      <Group title="Raid buffs" summary={buffSummary(settings.raidBuffs)}>
+        <BuffList options={RAID_BUFF_OPTS} values={settings.raidBuffs} onChange$={v => onChange$({ ...settings, raidBuffs: v })} />
+      </Group>
+
+      <Group title="Party buffs" summary={buffSummary(settings.partyBuffs)}>
+        <BuffList options={PARTY_BUFF_OPTS} values={settings.partyBuffs} onChange$={v => onChange$({ ...settings, partyBuffs: v })} />
+      </Group>
+
+      <Group title="Your blessings" summary={buffSummary(settings.individualBuffs)}>
+        <BuffList
+          options={INDIVIDUAL_BUFF_OPTS}
+          values={settings.individualBuffs}
+          onChange$={v => onChange$({ ...settings, individualBuffs: v })}
+        />
+      </Group>
+
+      <Group title="Debuffs on the target" summary={buffSummary(settings.debuffs)}>
+        <BuffList options={DEBUFF_OPTS} values={settings.debuffs} onChange$={v => onChange$({ ...settings, debuffs: v })} />
+      </Group>
+    </div>
+  );
+});

@@ -1,0 +1,299 @@
+import { component$, useContext, useSignal, useVisibleTask$ } from '@qwik.dev/core';
+import { gearStats, statsForRole } from '~/lib/statsEngine';
+import { specOf } from '~/lib/specs';
+import { gearLoaded } from '~/lib/wowDb';
+import { simSettingsOf } from '~/lib/types';
+import { encounterKey, encounterLabel, formatFightLength, previousComparable, sameSetup } from '~/lib/runs';
+import { simulateBuild } from '~/lib/simEngine';
+import { describeChange } from '~/lib/describeChange';
+import { IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
+import { Sparkles } from './icons';
+
+const FIGHT_LENGTHS = [120, 180, 300, 480];
+
+const SELECT = 'mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-2 pr-7 text-slate-100 outline-hidden';
+
+const formatSeconds = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+
+// Time left from the pace so far. Ticks once a second and glides toward each
+// new estimate, rather than jumping every time a block finishes.
+const TimeLeft = component$(() => {
+  const ws = useContext(WorkspaceContext);
+  const seconds = useSignal<number | null>(null);
+
+  // eslint-disable-next-line qwik/no-use-visible-task -- a clock, only while a run is shown
+  useVisibleTask$(({ cleanup }) => {
+    let shown: number | null = null;
+    const timer = setInterval(() => {
+      const { phase, startedAt, done, total } = ws.sim;
+      if (phase !== 'running' || !done) return;
+      const estimate = (((Date.now() - startedAt) / done) * (total - done)) / 1000;
+      shown = shown === null ? estimate : Math.max(0, shown - 1 + 0.3 * (estimate - (shown - 1)));
+      seconds.value = Math.max(1, Math.ceil(shown));
+    }, 1000);
+    cleanup(() => clearInterval(timer));
+  });
+
+  return <span>{seconds.value === null ? '' : ` · ${formatSeconds(seconds.value)} left`}</span>;
+});
+
+// Runs the official engine for the active tab, then records the run on the
+// build's timeline (creating the build on its first run).
+export const SimulationPanel = component$(() => {
+  const ws = useContext(WorkspaceContext);
+  const db = useContext(ItemDbContext);
+  const tab = activeTabOf(ws);
+  if (!tab) return null;
+
+  // Note: JSX below reads ws.sim.busy directly rather than this const. An
+  // expression mixing a render-time const with a live store read (like
+  // ws.sim.progress) becomes a fine-grained signal that keeps the stale const.
+  const busy = ws.sim.busy;
+
+  // Gear stats now, and when imported (none for a blank build).
+  // Placeholders until every item counted has arrived.
+  const itemDb = db.value && gearLoaded(db.value, [...tab.config.gear, ...(tab.imported?.gear ?? [])]) ? db.value : undefined;
+  const gearNow = itemDb ? gearStats(itemDb, tab.config.gear) : null;
+  const gearWas = itemDb && tab.imported ? gearStats(itemDb, tab.imported.gear) : null;
+  // The spec's usual stats, then any other stat the changes moved.
+  const roleStats = statsForRole(specOf(tab.config)?.role);
+  const moved = Object.keys({ ...gearNow, ...gearWas }).filter(
+    name => !roleStats.includes(name) && Math.round(gearNow?.[name] ?? 0) !== Math.round(gearWas?.[name] ?? gearNow?.[name] ?? 0),
+  );
+  const rows = gearNow
+    ? [...roleStats, ...moved]
+        .map(name => {
+          const now = Math.round(gearNow[name] ?? 0);
+          const was = gearWas ? Math.round(gearWas[name] ?? 0) : now;
+          return { name, now, was, delta: now - was };
+        })
+        .filter(r => r.now || r.was)
+    : [];
+  const result = tab.simResult;
+  // The baseline isn't a result until it's simulated.
+  const lastSimIdx = tab.runs.map(r => !r.pending).lastIndexOf(true);
+  const latest = lastSimIdx >= 0 ? tab.runs[lastSimIdx] : null;
+  // Headline: the fresh or stored result, else the latest run's numbers (runs
+  // saved before results were stored have no breakdown).
+  const shown = result ?? latest;
+  // Where the shown result sits in the timeline (runs.length: not saved).
+  const shownIdx = result ? (tab.simResultRunId ? tab.runs.findIndex(r => r.id === tab.simResultRunId) : tab.runs.length) : lastSimIdx;
+  const shownRun = shownIdx >= 0 ? tab.runs[shownIdx] : undefined;
+  const shownEncounter = result?.encounter ?? (shownRun ? { key: encounterKey(shownRun.config), label: encounterLabel(shownRun.config) } : null);
+  // "vs previous run" only compares against a run of the same encounter: a
+  // 2-minute and a 3-minute fight differ in DPS with nothing else changed.
+  const compareTo = shownEncounter ? previousComparable(tab.runs, shownEncounter.key, shownIdx) : null;
+  const fightLength = simSettingsOf(tab.config).fightLengthSec;
+  // Until the first estimate arrives, keep the previous number (dimmed).
+  const headlineDps = busy ? (ws.sim.liveDps ?? shown?.dps ?? null) : (shown?.dps ?? null);
+  // Only the finished result is compared: the live estimate wobbles by a DPS
+  // or two each batch, which made the comparison flicker.
+  const dpsDelta = !busy && headlineDps !== null && compareTo ? headlineDps - compareTo.dps : null;
+
+  return (
+    <section class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5">
+      <div class="mb-3 flex items-center gap-2">
+        <Sparkles class="h-4 w-4 text-amber-400" />
+        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Simulation</h3>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <label class="block text-slate-400">
+          Iterations
+          <select onChange$={(_, el) => (ws.simOptions.iterations = Number(el.value))} class={SELECT}>
+            {(
+              [
+                [1000, '1,000 (fast)'],
+                [3000, '3,000 (standard)'],
+                [10000, '10,000 (precise)'],
+              ] as const
+            ).map(([value, label]) => (
+              <option key={value} value={value} selected={ws.simOptions.iterations === value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="block text-slate-400">
+          Fight length
+          {/* The build's own fight length: saved with it and with each run. */}
+          <select
+            onChange$={(_, el) => {
+              const t = activeTabOf(ws);
+              if (t) t.config.simSettings = { ...simSettingsOf(plain(t.config)), fightLengthSec: Number(el.value) };
+            }}
+            class={SELECT}
+          >
+            {[...new Set([...FIGHT_LENGTHS, fightLength])]
+              .sort((a, b) => a - b)
+              .map(value => (
+                <option key={value} value={value} selected={fightLength === value}>
+                  {formatFightLength(value)}
+                </option>
+              ))}
+          </select>
+        </label>
+      </div>
+
+      <button
+        onClick$={async () => {
+          const tab = activeTabOf(ws);
+          if (!tab) return;
+          ws.sim = { ...IDLE_SIM, busy: true, total: ws.simOptions.iterations };
+          ws.error = null;
+          // Snapshot now: the run records the setup as it was when started,
+          // even if the tab is edited while the engine works.
+          const config = plain(tab.config);
+          try {
+            const result = await simulateBuild(config, plain(ws.simOptions), p => {
+              if (p.phase === 'running' && ws.sim.phase === 'loading') ws.sim.startedAt = Date.now();
+              ws.sim.phase = p.phase;
+              ws.sim.done = p.iterationsDone;
+              ws.sim.total = p.totalIterations;
+              ws.sim.progress = Math.round((p.iterationsDone / p.totalIterations) * 100);
+              ws.sim.liveDps = p.partialDps;
+            });
+            tab.simResult = result;
+            tab.simResultRunId = null;
+            const record = {
+              dps: result.dps,
+              dpsLow: result.dpsLow,
+              dpsHigh: result.dpsHigh,
+              iterations: result.iterations,
+              config,
+              // Kept in this browser (latest run only, without the fight log).
+              result: { ...result, log: undefined },
+            };
+            // The unchanged setup fills in the baseline the timeline starts with.
+            const baseline = tab.runs.findIndex(r => r.pending && sameSetup(r.config, config));
+            if (baseline >= 0) {
+              const filled = { ...tab.runs[baseline], ...record, createdAt: new Date().toISOString(), pending: false };
+              tab.runs = tab.runs.map((r, i) => (i === baseline ? filled : r));
+              tab.activeRunId = filled.id;
+              tab.simResultRunId = filled.id;
+              return;
+            }
+            const label = await describeChange(config, plain(tab.runs));
+            const saved = {
+              id: crypto.randomUUID(),
+              label,
+              dps: result.dps,
+              dpsLow: result.dpsLow,
+              dpsHigh: result.dpsHigh,
+              iterations: result.iterations,
+              createdAt: new Date().toISOString(),
+              config,
+              // Kept in this browser (latest run only, without the fight log).
+              result: { ...result, log: undefined },
+            };
+            tab.runs = [...tab.runs, saved];
+            tab.activeRunId = saved.id;
+            tab.simResultRunId = saved.id;
+          } catch (e) {
+            ws.error = e instanceof Error ? e.message : 'Simulation failed.';
+          } finally {
+            ws.sim = { ...IDLE_SIM };
+          }
+        }}
+        disabled={ws.sim.busy || !db.value}
+        class="relative mt-3 w-full overflow-hidden rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-50"
+      >
+        {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
+        <span class="relative">
+          {ws.sim.busy ? (
+            ws.sim.phase === 'loading' ? (
+              'Starting the engine…'
+            ) : (
+              <>
+                {`Simulating… ${ws.sim.progress}%`}
+                <TimeLeft />
+              </>
+            )
+          ) : db.value
+            ? 'Simulate'
+            : 'Loading item database…'}
+        </span>
+      </button>
+
+      {ws.error && <div class="mt-3 rounded-lg border border-rose-700 bg-rose-900/40 px-3 py-2 text-xs text-rose-200">{ws.error}</div>}
+
+      {(ws.sim.busy || shown) && (
+        <div class="mt-4">
+          {/* While simulating this is the live estimate; afterwards the result. */}
+          <div class="text-center">
+            <div class={`text-3xl font-bold tabular-nums transition-colors ${ws.sim.busy ? 'text-amber-300/60' : 'text-amber-300'}`}>
+              {headlineDps !== null ? headlineDps.toLocaleString('en-US') : '…'}
+            </div>
+            <div class="text-xs text-slate-400">
+              {ws.sim.busy
+                ? ws.sim.phase === 'loading'
+                  ? 'starting the simulation engine…'
+                  : `live estimate · ${ws.sim.progress}% of ${ws.sim.total.toLocaleString('en-US')} iterations`
+                : `average DPS · ± ${Math.round((shown!.dpsHigh - shown!.dpsLow) / 2).toLocaleString('en-US')}${shownEncounter ? ` · ${shownEncounter.label} fight` : ''}`}
+            </div>
+            {/* Always takes its line (empty when unchanged), so the panel never
+                changes height mid-run. */}
+            <div class={`mt-1 h-5 text-sm font-semibold ${(dpsDelta ?? 0) > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {dpsDelta
+                ? `${dpsDelta > 0 ? '▲' : '▼'} ${Math.abs(dpsDelta).toLocaleString('en-US')} DPS vs previous ${shownEncounter?.label ?? ''} run`
+                : ''}
+            </div>
+          </div>
+          {/* The previous breakdown stays (dimmed) until the new one replaces it. */}
+          {result && (
+            <div class={`transition-opacity ${ws.sim.busy ? 'opacity-40' : ''}`}>
+              <a
+                href="#fight-results"
+                class="mt-3 flex items-center justify-center gap-1 rounded-lg border border-slate-700 py-1.5 text-xs text-slate-300 hover:border-sky-600 hover:text-sky-300"
+              >
+                Full fight breakdown ↓
+              </a>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* The gear's stats as they are now, enchants included, each with how
+          far it has moved from the imported gear. */}
+      {/* Until the item database loads, rows stand in, so the panel (and
+          everything below it) doesn't grow when the numbers arrive. */}
+      {!gearNow && (
+        <div class="mt-4" aria-hidden="true">
+          <div class="mb-1 h-3" />
+          <div class="grid grid-cols-2 gap-x-4 gap-y-1">
+            {Array.from({ length: 8 }, (_, i) => (
+              <span key={i} class="h-[22px] animate-pulse rounded-sm bg-slate-700/40" />
+            ))}
+          </div>
+        </div>
+      )}
+      {gearNow && rows.length > 0 && (
+        <div class="mt-4">
+          <div class="mb-1 flex items-baseline justify-between text-[10px] uppercase tracking-wide text-slate-500">
+            <span>Gear stats</span>
+            {gearWas && <span class="normal-case tracking-normal">change vs imported</span>}
+          </div>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+            {rows.map(r => (
+              <div key={r.name} class="flex items-baseline justify-between gap-2 border-b border-slate-800 py-0.5">
+                <span class="truncate text-slate-400">{r.name}</span>
+                <span class="flex shrink-0 items-baseline gap-1.5 tabular-nums">
+                  {r.delta !== 0 && (
+                    <span
+                      class={`text-[10px] font-medium ${r.delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}
+                      title={`${r.delta > 0 ? 'Up' : 'Down'} from ${r.was.toLocaleString('en-US')} when imported`}
+                    >
+                      {r.delta > 0 ? '▲' : '▼'}
+                      {Math.abs(r.delta).toLocaleString('en-US')}
+                    </span>
+                  )}
+                  <span class="text-slate-200">{r.now.toLocaleString('en-US')}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+});

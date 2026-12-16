@@ -1,0 +1,322 @@
+// The command palette (⌘K / Ctrl+K, or the header's search box). One box for:
+// - a character: type "hreta-theal" (or "Hreta Theal", "hreta-theal-eu-pvp")
+//   to import them, or switch to their open tab;
+// - an item for any slot, equipped straight away (keeping the slot's
+//   enchant; rings, trinkets and one-handers offer their other slot too);
+// - a few actions: share, import, start blank.
+
+import { $, component$, useContext, useOnDocument, useSignal, useTask$, useVisibleTask$ } from '@qwik.dev/core';
+import { CLASS_COLORS, CLASS_NAMES, SLOTS, SLOT_LABELS, type GearEntry, type Region, type RulesetKey } from '~/lib/types';
+import { DEFAULT_ITEM_FILTERS, QUALITY_COLORS, raceFaction, searchItems, slotsForItem, type ItemFilters, type ItemSort, type WowItem } from '~/lib/wowDb';
+import { characterLink, linkMatches, parseCharacterLinks } from '~/lib/wowClient';
+import { characterKey, knownCharacters, loadLastImport, loadRecent, rememberImport, rulesetLabel, type KnownCharacter } from '~/lib/characters';
+import { importCharacter } from '~/lib/importCharacter';
+import { copyShareLink } from '~/lib/localStore';
+import { ItemDbContext, WorkspaceContext, activeTabOf, blankTab, characterDisplayName, openTab, plain, tabFromImport, tabLabel } from '~/lib/workspace';
+import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
+import { ItemIcon } from './ItemIcon';
+
+/** The slot an item goes in by default: an empty one, else the one holding the lower item level. */
+function defaultSlot(slots: number[], gear: Array<GearEntry | null>, ilvlOf: (id: number) => number): number {
+  const empty = slots.find(i => !gear[i]);
+  if (empty !== undefined) return empty;
+  return [...slots].sort((a, b) => ilvlOf(gear[a]!.id) - ilvlOf(gear[b]!.id))[0];
+}
+
+/** The gear after putting `item` in `slot`: the slot's enchant stays, and a two-hander empties the off hand. */
+function equip(gear: Array<GearEntry | null>, item: WowItem, slot: number): Array<GearEntry | null> {
+  const next = [...gear];
+  next[slot] = { id: item.id, ...(gear[slot]?.enchant ? { enchant: gear[slot]!.enchant } : {}) };
+  if (slot === 14 && item.handType === 4) next[15] = null;
+  return next;
+}
+
+/** The character a query names, when it reads as "first last" (with an optional region and ruleset). */
+function characterInQuery(q: string) {
+  const text = q.trim().toLowerCase().replace(/\s+/g, '-');
+  if (!/^[\p{L}'-]+$/u.test(text)) return null;
+  const [link] = parseCharacterLinks(text);
+  return link && link.name.split('-').every(part => part.length >= 2) ? link : null;
+}
+
+type ActionId = 'share' | 'import' | 'blank';
+const ACTIONS: Array<{ id: ActionId; label: string; words: string }> = [
+  { id: 'share', label: 'Share this build', words: 'share link copy url' },
+  { id: 'import', label: 'Import a character…', words: 'import character armory add new tab' },
+  { id: 'blank', label: 'Start a blank build', words: 'blank new empty build start' },
+];
+
+// One selectable line of the list.
+type Row =
+  | { kind: 'import'; name: string; region: Region; ruleset: RulesetKey; classId?: number; detail?: string }
+  | { kind: 'tab'; key: string; label: string; detail: string; classId: number }
+  | { kind: 'item'; item: WowItem }
+  | { kind: 'action'; id: ActionId; label: string };
+
+export const CommandPalette = component$(() => {
+  const ws = useContext(WorkspaceContext);
+  const db = useContext(ItemDbContext);
+  const query = useSignal('');
+  const items = useSignal<WowItem[]>([]);
+  const filters = useSignal<ItemFilters | null>(null);
+  const sort = useSignal<ItemSort>('ilvl');
+  const recent = useSignal<KnownCharacter[]>([]);
+  const last = useSignal<{ region?: Region; ruleset?: RulesetKey }>({});
+  const active = useSignal(0);
+  const busy = useSignal<string | null>(null);
+  const note = useSignal<string | null>(null);
+  const inputRef = useSignal<HTMLInputElement>();
+
+  // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
+  useVisibleTask$(() => {
+    filters.value = loadSaved(FILTERS_KEY, DEFAULT_ITEM_FILTERS);
+    sort.value = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: 'ilvl' }).sort;
+    recent.value = loadRecent();
+    last.value = loadLastImport();
+    inputRef.value?.focus();
+  });
+
+  const tab = activeTabOf(ws);
+  const gear = tab?.config.gear ?? [];
+
+  useTask$(async ({ track, cleanup }) => {
+    const q = track(query).trim();
+    const f = track(filters);
+    const s = track(sort);
+    const t = track(() => activeTabOf(ws));
+    let alive = true;
+    cleanup(() => {
+      alive = false;
+    });
+    active.value = 0;
+    if (!f || !t || q.length < 2) {
+      items.value = [];
+      return;
+    }
+    const r = await searchItems({ classId: t.config.classId, faction: raceFaction(t.config.race), query: q, filters: f, sort: s, limit: 25 });
+    if (alive) items.value = r.items;
+  });
+
+  const q = query.value.trim();
+  const named = characterInQuery(q);
+  const words = q.toLowerCase();
+  const tabOf = (link: { name: string; region?: Region; ruleset?: RulesetKey }) =>
+    ws.tabs.find(t => t.characterName && linkMatches(link, { name: t.characterName, region: t.region, ruleset: t.ruleset }));
+  const sections: Array<{ title: string; rows: Row[] }> = [];
+
+  const characterRows: Row[] = [];
+  if (named) {
+    const open = tabOf(named);
+    if (open) characterRows.push({ kind: 'tab', key: open.key, label: tabLabel(open), detail: 'open tab', classId: open.config.classId });
+    else characterRows.push({ kind: 'import', name: named.name, region: named.region ?? last.value.region ?? 'us', ruleset: named.ruleset ?? last.value.ruleset ?? 'pve' });
+  }
+  for (const t of ws.tabs) {
+    if (!t.characterName || !q || !t.characterName.toLowerCase().replace(/-/g, ' ').includes(words.replace(/-/g, ' '))) continue;
+    if (characterRows.some(r => r.kind === 'tab' && r.key === t.key)) continue;
+    characterRows.push({ kind: 'tab', key: t.key, label: tabLabel(t), detail: 'open tab', classId: t.config.classId });
+  }
+  for (const c of knownCharacters(recent.value, named ? named.name : q).slice(0, q ? 6 : 5)) {
+    if (tabOf(c) || characterRows.some(r => r.kind === 'import' && characterKey(r) === characterKey(c))) continue;
+    characterRows.push({ kind: 'import', name: c.name, region: c.region, ruleset: c.ruleset, classId: c.classId, detail: c.detail ?? c.group });
+  }
+  const itemRows: Row[] = items.value.map(item => ({ kind: 'item', item }));
+  const actionRows: Row[] = ACTIONS.filter(a => (a.id !== 'share' || tab) && (!q || `${a.label} ${a.words}`.toLowerCase().includes(words))).map(a => ({
+    kind: 'action',
+    id: a.id,
+    label: a.label,
+  }));
+  // Order: an action whose name starts like the query ("share") first; then
+  // characters you have open or know, which are few and specific; a typed
+  // name that's only a guess ("elemental mage" reads as one) goes after the
+  // items it also matches.
+  const actionFirst = q.length >= 2 && actionRows.some(r => r.kind === 'action' && r.label.toLowerCase().split(/\s+/).some(w => w.startsWith(words)));
+  const knownMatch = characterRows.some(r => r.kind === 'tab' || (r.kind === 'import' && r.detail));
+  const charactersFirst = !!q && characterRows.length > 0 && (knownMatch || !itemRows.length);
+  const characters = { title: 'Characters', rows: characterRows };
+  const itemSection = { title: 'Items', rows: itemRows };
+  const actions = { title: 'Actions', rows: actionRows };
+  sections.push(...(actionFirst ? [actions] : []), ...(charactersFirst ? [characters, itemSection] : [itemSection, characters]), ...(actionFirst ? [] : [actions]));
+  const visible = sections.filter(s => s.rows.length);
+  const rows = visible.flatMap(s => s.rows);
+
+  const ilvlOf = (id: number) => db.value?.itemsById.get(id)?.ilvl ?? 0;
+  const nameOf = (id: number) => db.value?.itemsById.get(id)?.name ?? `item #${id}`;
+
+  const close = $(() => {
+    ws.showPalette = false;
+  });
+  // Esc closes it wherever focus is (after a click, it has left the search box).
+  useOnDocument(
+    'keydown',
+    $((e: KeyboardEvent) => {
+      if (e.key === 'Escape') ws.showPalette = false;
+    }),
+  );
+
+  const run = $(async (row: Row, slot?: number) => {
+    note.value = null;
+    const current = activeTabOf(ws);
+    if (row.kind === 'item') {
+      if (!current) return;
+      const g = current.config.gear;
+      const target = slot ?? defaultSlot(slotsForItem(row.item), g, id => db.value?.itemsById.get(id)?.ilvl ?? 0);
+      current.config.gear = plain(equip(g, row.item, target));
+      ws.showPalette = false;
+    } else if (row.kind === 'tab') {
+      ws.activeKey = row.key;
+      ws.showPalette = false;
+    } else if (row.kind === 'import') {
+      const lookup = { name: row.name, region: row.region, ruleset: row.ruleset };
+      busy.value = characterKey(lookup);
+      try {
+        const result = await importCharacter(lookup);
+        rememberImport({ ...lookup, classId: result.config.classId });
+        openTab(ws, tabFromImport(result, lookup));
+        ws.showPalette = false;
+      } catch (e) {
+        note.value = e instanceof Error ? e.message : 'Import failed.';
+      } finally {
+        busy.value = null;
+      }
+    } else if (row.id === 'share') {
+      if (current && (await copyShareLink(current)) === 'copied') note.value = 'Link copied — anyone who opens it gets this build.';
+    } else if (row.id === 'import') {
+      ws.showPalette = false;
+      ws.showImport = true;
+    } else if (row.id === 'blank') {
+      openTab(ws, blankTab());
+      ws.showPalette = false;
+    }
+  });
+
+  const rowClass = (i: number) => `flex items-center gap-2.5 px-4 py-2 ${i === active.value ? 'bg-slate-800' : ''}`;
+  let index = -1;
+
+  return (
+    <div class="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-[12vh]" onClick$={close}>
+      <div class="w-full max-w-xl overflow-hidden rounded-xl border border-slate-700 bg-slate-900 shadow-2xl" stoppropagation:click>
+        <input
+          ref={inputRef}
+          bind:value={query}
+          placeholder={tab ? 'Search items, characters (hreta-theal), actions…' : 'Import a character (hreta-theal), or an action…'}
+          class="w-full border-b border-slate-700 bg-slate-800 px-4 py-3 text-sm text-slate-100 outline-hidden placeholder:text-slate-500"
+          onKeyDown$={(e: KeyboardEvent) => {
+            const n = rows.length;
+            if (e.key === 'Escape') close();
+            else if (e.key === 'ArrowDown' && n) active.value = (active.value + 1) % n;
+            else if (e.key === 'ArrowUp' && n) active.value = (active.value - 1 + n) % n;
+            else if (e.key === 'Enter' && rows[active.value]) run(rows[active.value]);
+          }}
+        />
+        {note.value && <div class="border-b border-slate-800 px-4 py-2 text-xs text-amber-200">{note.value}</div>}
+        <div class="max-h-[60vh] overflow-y-auto">
+          {visible.map(section => (
+            <div key={section.title}>
+              <div class="px-4 pb-1 pt-2.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{section.title}</div>
+              {section.rows.map(row => {
+                index++;
+                const i = index;
+                if (row.kind === 'item') {
+                  const slots = slotsForItem(row.item);
+                  const target = defaultSlot(slots, gear, ilvlOf);
+                  const replacing = gear[target];
+                  return (
+                    <div key={`i${row.item.id}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                      <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                        <ItemIcon item={row.item} size={28} />
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate text-sm font-medium" style={{ color: QUALITY_COLORS[row.item.quality] ?? '#9d9d97' }}>
+                            {row.item.name}
+                          </span>
+                          <span class="block truncate text-[11px] text-slate-500">
+                            {SLOT_LABELS[SLOTS[target]]}
+                            {replacing ? ` · replaces ${nameOf(replacing.id)}` : ' · empty slot'}
+                            {row.item.sources[0] ? ` · ${row.item.sources[0].label}` : ''}
+                          </span>
+                        </span>
+                        {row.item.ilvl ? <span class="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{row.item.ilvl}</span> : null}
+                      </button>
+                      {/* Two-slot items: the other slot, one click away. */}
+                      {slots
+                        .filter(s => s !== target)
+                        .map(s => (
+                          <button
+                            key={s}
+                            onClick$={() => run(row, s)}
+                            class="shrink-0 rounded-md border border-slate-700 px-2 py-0.5 text-[11px] text-slate-400 hover:border-sky-500 hover:text-sky-300"
+                            title={gear[s] ? `Replace ${nameOf(gear[s]!.id)} instead` : `Put it in the empty ${SLOT_LABELS[SLOTS[s]]} slot`}
+                          >
+                            {SLOT_LABELS[SLOTS[s]]}
+                          </button>
+                        ))}
+                    </div>
+                  );
+                }
+                if (row.kind === 'import') {
+                  const key = characterKey(row);
+                  return (
+                    <div key={`c${key}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                      <button onClick$={() => run(row)} disabled={!!busy.value} class="flex min-w-0 flex-1 items-baseline gap-2 text-left disabled:opacity-60">
+                        <span class="shrink-0 text-xs text-slate-500">{busy.value === key ? 'Importing…' : 'Import'}</span>
+                        <span class="truncate text-sm font-medium" style={{ color: row.classId ? CLASS_COLORS[row.classId] : '#e2e8f0' }}>
+                          {characterDisplayName(row.name)}
+                        </span>
+                        <span class="shrink-0 text-[11px] text-slate-500">
+                          {row.region.toUpperCase()} · {rulesetLabel(row.ruleset)}
+                          {row.classId ? ` · ${CLASS_NAMES[row.classId]}` : ''}
+                        </span>
+                        {row.detail && <span class="ml-auto truncate text-[11px] text-slate-400">{row.detail}</span>}
+                      </button>
+                      {/* A typed name: the other region, one click away (a suffix like -eu-pvp picks both). */}
+                      {named &&
+                        !row.detail &&
+                        (['us', 'eu'] as const)
+                          .filter(r => r !== row.region)
+                          .map(r => (
+                            <button
+                              key={r}
+                              onClick$={() => run({ ...row, region: r })}
+                              disabled={!!busy.value}
+                              class="shrink-0 rounded-md border border-slate-700 px-2 py-0.5 text-[11px] text-slate-400 hover:border-sky-500 hover:text-sky-300"
+                              title={`Import from ${r.toUpperCase()} instead (or type ${characterLink({ name: row.name, region: r, ruleset: row.ruleset })})`}
+                            >
+                              {r.toUpperCase()}
+                            </button>
+                          ))}
+                    </div>
+                  );
+                }
+                if (row.kind === 'tab') {
+                  return (
+                    <div key={`t${row.key}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                      <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-baseline gap-2 text-left">
+                        <span class="shrink-0 text-xs text-slate-500">Switch to</span>
+                        <span class="truncate text-sm font-medium" style={{ color: CLASS_COLORS[row.classId] ?? '#e2e8f0' }}>
+                          {row.label}
+                        </span>
+                        <span class="ml-auto shrink-0 text-[11px] text-slate-500">{row.detail}</span>
+                      </button>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={`a${row.id}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                    <button onClick$={() => run(row)} class="flex-1 text-left text-sm text-slate-200">
+                      {row.label}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+          {!rows.length && <p class="px-4 py-4 text-xs text-slate-500">Nothing matches — the slot picker's filters apply to items here too.</p>}
+        </div>
+        <div class="flex items-center justify-between border-t border-slate-800 px-4 py-2 text-[10px] text-slate-500">
+          {/* Keyboard hints, where there is a keyboard. */}
+          <span class="pointer-coarse:hidden">↑↓ to choose · Enter to run · Esc to close</span>
+          <span>items keep the slot's enchant</span>
+        </div>
+      </div>
+    </div>
+  );
+});

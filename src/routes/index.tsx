@@ -1,0 +1,378 @@
+import { $, Pending, component$, noSerialize, sync$, useContextProvider, useOnDocument, useSignal, useStore, useVisibleTask$, type NoSerialize } from '@qwik.dev/core';
+import { useLocation, type DocumentHead } from '@qwik.dev/router';
+import { characterLink, linkMatches, parseCharacterLinks, type CharacterLink } from '~/lib/wowClient';
+import { importCharacter } from '~/lib/importCharacter';
+import { simSettingsOf } from '~/lib/types';
+import { specOf } from '~/lib/specs';
+import { DEFAULT_SIM_OPTIONS, warmEngine } from '~/lib/simEngine';
+import { getItemDb, loadItems, type ItemDb } from '~/lib/wowDb';
+import {
+  IDLE_SIM,
+  ItemDbContext,
+  NamesVersionContext,
+  WorkspaceContext,
+  activeTabOf,
+  blankTab,
+  openTab,
+  plain,
+  tabFromImport,
+  characterDisplayName,
+  type WorkspaceTab,
+  withSpec,
+  replaceConfig,
+  blankConfigFor,
+  blankConfigForClass,
+  type WorkspaceState,
+} from '~/lib/workspace';
+import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore';
+import { AppHeader } from '~/components/AppHeader';
+import { GearPanel } from '~/components/GearPanel';
+import { TalentPanel } from '~/components/TalentPanel';
+import { SimulationPanel } from '~/components/SimulationPanel';
+import { RotationBuilder } from '~/components/RotationBuilder';
+import { SettingsPanel } from '~/components/SettingsPanel';
+import { Timeline } from '~/components/Timeline';
+import { ImportDialog } from '~/components/ImportDialog';
+import { CommandPalette } from '~/components/CommandPalette';
+import { PageSkeleton, RotationSkeleton, TalentsSkeleton } from '~/components/Skeletons';
+import { Clock, Download } from '~/components/icons';
+import { FightResults } from '~/components/results/FightResults';
+
+// The page's path can name characters to open: /inquisitor-dave, several
+// comma-separated, each optionally with its region and ruleset
+// (/inquisitor-dave-eu-pvp,hylobatidae-monkey). A tab already open for one
+// is used as it is; anyone else is imported from the Armory. A share link's
+// #build=… opens the build it carries as a new tab.
+const tabLink = (t: WorkspaceTab) => (t.characterName ? characterLink({ name: t.characterName, region: t.region, ruleset: t.ruleset }) : null);
+
+const linkedTab = (tabs: WorkspaceTab[], link: CharacterLink) =>
+  tabs.find(t => t.characterName && linkMatches(link, { name: t.characterName, region: t.region, ruleset: t.ruleset }));
+
+export default component$(() => {
+  const location = useLocation();
+  const links = parseCharacterLinks(location.params.characters);
+
+  // Tabs live in this browser, so the server renders none; they're restored
+  // as soon as the page runs.
+  const ws = useStore<WorkspaceState>(() => ({
+    tabs: [],
+    activeKey: null,
+    simOptions: { ...DEFAULT_SIM_OPTIONS },
+    sim: { ...IDLE_SIM },
+    error: null,
+    showImport: false,
+    showPalette: false,
+    restored: false,
+  }));
+  useContextProvider(WorkspaceContext, ws);
+
+  // The item database loads in the browser as soon as the page is
+  // interactive (its core; items as they're needed) and is never serialized.
+  const db = useSignal<NoSerialize<ItemDb>>();
+  useContextProvider(ItemDbContext, db);
+  const namesVersion = useSignal(0);
+  useContextProvider(NamesVersionContext, namesVersion);
+  // eslint-disable-next-line qwik/no-use-visible-task -- start the download right away
+  useVisibleTask$(
+    async () => {
+      db.value = noSerialize(await getItemDb());
+      // Then start the sim engine in the background, so the first Simulate
+      // doesn't wait for its download.
+      const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 500));
+      idle(() => warmEngine());
+    },
+    { strategy: 'document-ready' },
+  );
+
+  // Every open character's gear (and what it was imported with) loads item
+  // by item; the panels show it as it arrives.
+  // eslint-disable-next-line qwik/no-use-visible-task -- the item database is browser-only
+  useVisibleTask$(async ({ track }) => {
+    const ids = track(() =>
+      [...new Set(ws.tabs.flatMap(t => [...t.config.gear, ...(t.imported?.gear ?? [])].flatMap(e => (e?.id ? [e.id] : []))))].join(','),
+    );
+    if (!track(() => !!db.value) || !ids) return;
+    // A fresh object with the same maps, so everything showing items re-renders.
+    const refresh = (loaded: boolean) => loaded && (db.value = noSerialize({ ...db.value! }));
+    // The active character's first.
+    const active = activeTabOf(ws)?.config.gear.flatMap(e => (e?.id ? [e.id] : []));
+    if (active) refresh(await loadItems(active).catch(() => false));
+    refresh(await loadItems(ids.split(',').map(Number)).catch(() => false));
+  });
+
+  // This browser's tabs, then a shared build, then linked characters (those
+  // without a tab are imported, in the link's order).
+  const linking = useSignal(true);
+  // eslint-disable-next-line qwik/no-use-visible-task -- browser storage and Armory imports run in the browser
+  useVisibleTask$(
+    async () => {
+      const saved = loadWorkspace();
+      if (saved) {
+        ws.tabs = saved.tabs;
+        ws.activeKey = saved.tabs.some(t => t.key === saved.activeKey) ? saved.activeKey : (saved.tabs[0]?.key ?? null);
+      }
+      ws.restored = true;
+
+      const shared = await tabFromShareHash(window.location.hash);
+      if (shared) {
+        // Opening the same link twice shows the tab it opened before.
+        const same = ws.tabs.find(t => t.characterName === shared.characterName && JSON.stringify(t.config) === JSON.stringify(shared.config));
+        if (same) ws.activeKey = same.key;
+        else openTab(ws, shared);
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      } else if (window.location.hash.includes('build=')) {
+        ws.error = "This share link didn't open: it may have been cut short when it was copied.";
+      }
+
+      if (!links.length) {
+        linking.value = false;
+        return;
+      }
+      const missing = links.filter(l => !linkedTab(ws.tabs, l));
+      const imported = await Promise.all(
+        missing.map(async l => {
+          const lookup = { name: l.name, region: l.region ?? 'us', ruleset: l.ruleset ?? 'pve' } as const;
+          try {
+            return tabFromImport(await importCharacter(lookup), lookup);
+          } catch (e) {
+            ws.error = `Couldn't open ${characterDisplayName(l.name)} (${lookup.region.toUpperCase()} · ${lookup.ruleset.toUpperCase()}): ${e instanceof Error ? e.message : 'import failed'}`;
+            return null;
+          }
+        }),
+      );
+      for (const tab of imported) if (tab) ws.tabs = [...ws.tabs, tab];
+      const first = links.map(l => linkedTab(ws.tabs, l)).find(Boolean);
+      if (first && !shared) ws.activeKey = first.key;
+      linking.value = false;
+    },
+    { strategy: 'document-ready' },
+  );
+
+  // Every change is kept in this browser, a moment after it settles.
+  // eslint-disable-next-line qwik/no-use-visible-task -- browser storage
+  useVisibleTask$(({ track, cleanup }) => {
+    track(() => JSON.stringify([ws.tabs, ws.activeKey]));
+    if (!ws.restored) return;
+    const timer = setTimeout(() => saveWorkspace(plain(ws.tabs), ws.activeKey), 400);
+    cleanup(() => clearTimeout(timer));
+  });
+
+  // The address follows the active character, so it can be copied and
+  // shared; a multi-character link stays while you move between its tabs.
+  // eslint-disable-next-line qwik/no-use-visible-task -- the browser's address bar
+  useVisibleTask$(({ track }) => {
+    const key = track(() => ws.activeKey);
+    if (track(linking)) return;
+    const tab = ws.tabs.find(t => t.key === key);
+    const link = tab && tabLink(tab);
+    if (!tab || !link) return;
+    const current = parseCharacterLinks(window.location.pathname.replace(/^\/|\/$/g, ''));
+    if (current.some(l => linkMatches(l, { name: tab.characterName, region: tab.region, ruleset: tab.ruleset }))) return;
+    window.history.replaceState(window.history.state, '', `/${link}/${window.location.search}`);
+  });
+
+  // ⌘K / Ctrl+K opens the command palette. The browser's own use of the
+  // shortcut is stopped synchronously; opening runs as a normal handler.
+  useOnDocument(
+    'keydown',
+    sync$((e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') e.preventDefault();
+    }),
+  );
+  useOnDocument(
+    'keydown',
+    $((e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') ws.showPalette = !ws.showPalette;
+    }),
+  );
+
+  const activeTab = activeTabOf(ws);
+
+  return (
+    <div class="min-h-screen bg-slate-900 text-slate-100">
+      <AppHeader />
+
+      {!ws.restored ? (
+        /* This browser's tabs are on their way: the planner's shape meanwhile. */
+        <PageSkeleton />
+      ) : !activeTab ? (
+        /* Nothing open yet: invite to import or start blank */
+        <div class="mx-auto flex max-w-md flex-col items-center gap-4 px-4 py-24 text-center">
+          <Download class="h-10 w-10 text-slate-600" />
+          <h2 class="text-lg font-semibold text-slate-200">Open a character to get started</h2>
+          <p class="text-sm text-slate-400">
+            Import your character from the WoW Forever Armory — its gear, enchants and talents come straight into the planner.
+            Each character gets its own tab, so you can flip between several at once.
+          </p>
+          <div class="flex gap-2">
+            <button
+              onClick$={() => (ws.showImport = true)}
+              class="flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
+            >
+              <Download class="h-4 w-4" />
+              Import character
+            </button>
+            <button
+              onClick$={() => openTab(ws, blankTab())}
+              class="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
+            >
+              Start blank
+            </button>
+          </div>
+        </div>
+      ) : (
+        <main class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Left column: build editing */}
+          <div class="space-y-6">
+            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+              {/* Keyed by tab: their preset lists track the tab's own config store. */}
+              <GearPanel
+                key={activeTab.key}
+                config={activeTab.config}
+                imported={activeTab.imported}
+                onChange$={gear => {
+                  activeTab.config.gear = plain(gear);
+                }}
+              />
+            </section>
+
+            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+              <Pending delay={120} fallback$={() => <TalentsSkeleton />}>
+              <TalentPanel
+                key={activeTab.key}
+                config={activeTab.config}
+                imported={activeTab.imported}
+                onChange$={talents => {
+                  activeTab.config.talents = talents;
+                }}
+                onSpec$={async spec => {
+                  // A new spec brings its own consumables, buffs and rotation;
+                  // a blank build takes its preset gear and talents too.
+                  replaceConfig(
+                    activeTab,
+                    activeTab.imported
+                      ? { ...withSpec(plain(activeTab.config), spec), rotation: { version: 2, prepull: [], priority: [] } }
+                      : await blankConfigFor(spec, plain(activeTab.config)),
+                  );
+                }}
+                onClass$={
+                  activeTab.imported
+                    ? undefined
+                    : $(async (classId: number) => {
+                        replaceConfig(activeTab, await blankConfigForClass(classId, plain(activeTab.config)));
+                      })
+                }
+              />
+              </Pending>
+            </section>
+
+            {/* Rules with conditions need the wide column */}
+            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+              <Pending delay={120} fallback$={() => <RotationSkeleton />}>
+              <RotationBuilder
+                config={activeTab.config}
+                result={activeTab.simResult}
+                onChange$={rot => {
+                  activeTab.config.rotation = plain(rot);
+                }}
+                onPreset$={key => {
+                  activeTab.config.rotationKey = key;
+                  activeTab.config.rotation = { version: 2, prepull: [], priority: [] };
+                }}
+              />
+              </Pending>
+            </section>
+          </div>
+
+          {/* Right column: simulation, settings + timeline */}
+          <div class="space-y-6">
+            <SimulationPanel />
+
+            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+              <SettingsPanel
+                settings={simSettingsOf(activeTab.config)}
+                spec={specOf(activeTab.config)}
+                onChange$={s => {
+                  activeTab.config.simSettings = plain(s);
+                }}
+              />
+            </section>
+
+            <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+              <div class="mb-3 flex items-center gap-2">
+                <Clock class="h-4 w-4 text-sky-400" />
+                <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Progress timeline</h3>
+              </div>
+              <Timeline
+                runs={activeTab.runs}
+                activeRunId={activeTab.activeRunId}
+                onSelect$={run => {
+                  activeTab.activeRunId = run.id;
+                }}
+                onRestore$={run => {
+                  replaceConfig(activeTab, plain(run.config));
+                  activeTab.activeRunId = run.id;
+                }}
+                onDelete$={run => {
+                  activeTab.runs = activeTab.runs.filter(x => x.id !== run.id);
+                  if (activeTab.activeRunId === run.id) activeTab.activeRunId = null;
+                  if (activeTab.simResultRunId === run.id) {
+                    activeTab.simResult = null;
+                    activeTab.simResultRunId = null;
+                  }
+                }}
+              />
+            </section>
+          </div>
+
+          {activeTab.simResult && (
+            <div class="lg:col-span-2">
+              <FightResults result={activeTab.simResult} />
+            </div>
+          )}
+        </main>
+      )}
+
+      {ws.showPalette && <CommandPalette />}
+
+      {ws.showImport && (
+        <ImportDialog
+          onClose$={() => (ws.showImport = false)}
+          onImported$={(result, lookup) => {
+            ws.showImport = false;
+            openTab(ws, tabFromImport(result, lookup));
+          }}
+          onStartBlank$={() => {
+            ws.showImport = false;
+            openTab(ws, blankTab());
+          }}
+        />
+      )}
+
+
+      <footer class="border-t border-slate-800 px-4 py-4 text-center text-xs text-slate-500">
+        Built on the open-source{' '}
+        <a
+          href="https://github.com/wowsims/forever"
+          target="_blank"
+          rel="noreferrer"
+          class="text-slate-400 underline decoration-slate-600 hover:text-sky-400"
+        >
+          wowsims/forever
+        </a>{' '}
+        project — character data, item database, talent trees, presets and the simulation engine itself come from there.
+        Results run the official engine, so numbers should match wowsims.com/forever for the same setup.
+      </footer>
+    </div>
+  );
+});
+
+export const head: DocumentHead = {
+  title: 'Guild Forge — WoW Forever DPS Planner',
+  meta: [
+    {
+      name: 'description',
+      content: 'Import your WoW Forever character, swap gear, enchants and talents, and track every DPS simulation on a progress timeline.',
+    },
+  ],
+};

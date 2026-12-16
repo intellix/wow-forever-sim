@@ -1,0 +1,554 @@
+// Loads and searches the official WoW Forever item database (wowsims'
+// assets/database/db.json) and maps its compact stat layout to readable names.
+//
+// The database comes in pieces (scripts/split-db.mjs), each loaded when it's
+// first needed: the core (enchants, consumables, spell icons) with the page,
+// single items for gear that's equipped or compared, and a whole item type
+// when a search first covers it. ItemDb's maps fill in as pieces arrive.
+
+import wowsims from '~/data/wowsims.json';
+import statNames from '~/data/statNames.json';
+
+// Served by this site at the engine's version (scripts/sync-wowsims.mjs).
+const DB_BASE = `/wowsims/${wowsims.version}`; // core and indexes pre-compressed: src/wowsimsAssets.ts
+// The wowsims asset host serves an HTML fallback page for icon paths (HTTP 200
+// text/html), so images are loaded from Wowhead's CDN instead. <img> tags are
+// not subject to CORS, so no proxy is needed.
+const ICON_BASE = 'https://wow.zamimg.com/images/wow/icons';
+
+export interface ItemStats {
+  [statName: string]: number;
+}
+
+export interface WowItem {
+  id: number;
+  name: string;
+  /** Missing for ~1 in 8 items (mostly Forever's own); see ensureItemIcon. */
+  icon?: string;
+  type: number; // ItemSlot index (0..16)
+  armorType: number;
+  phase: number;
+  quality: number;
+  classAllowlist?: number[];
+  setName?: string;
+  setId?: number;
+  ilvl: number;
+  stats: ItemStats;
+  reqLvl?: number;
+  /** Weapons: 1 main hand, 2 one hand, 3 off hand, 4 two hand. */
+  handType?: number;
+  /** 1 Alliance only, 2 Horde only. */
+  faction?: number;
+  /** Where it comes from; empty when the database doesn't say. */
+  sources: ItemSource[];
+}
+
+/** The kinds of source the item filters toggle (wowsims' SourceFilterOption, plus world drops). */
+export type SourceKind = 'crafted' | 'quest' | 'rep' | 'pvp' | 'dungeon' | 'raid' | 'soldBy' | 'world';
+
+export interface ItemSource {
+  kind: SourceKind;
+  /** "Naxxramas · Sapphiron", "Crafted · Tailoring"… */
+  label: string;
+  /** The zone of a drop (for the raid toggles). */
+  zoneId?: number;
+}
+
+export interface WowEnchant {
+  effectId: number;
+  itemId: number;
+  spellId: number;
+  name: string;
+  icon: string;
+  type: number; // which slot kinds it fits
+  extraTypes: number[];
+  stats: number[];
+  quality: number;
+  lvl: number;
+  enchantEffects?: unknown[];
+  enchantType?: number;
+  pseudoStats?: number[];
+  weaponDamage?: number;
+  procKind?: number;
+}
+
+/** The piece of the database loaded with the page (core.json). */
+export interface CoreDb {
+  enchants: WowEnchant[];
+  /** As the engine takes them. */
+  consumables: unknown[];
+  itemIcons: Array<{ id: number; icon: string }>;
+  spellIcons: Array<{ id: number; name: string; icon: string }>;
+  itemEffectRandPropPoints: Array<{ ilvl: number; randPropPoints: number }>;
+  /** The raids items drop in, by name. */
+  raids: Array<{ id: number; name: string }>;
+  /** Auras items grant, which only their item names. */
+  buffNames: Record<string, string>;
+}
+
+/** An item's database row as the engine takes it (its sources left out). */
+export interface RawItem {
+  id: number;
+  name: string;
+  icon: string;
+  type: number;
+  armorType?: number;
+  phase?: number;
+  quality: number;
+  classAllowlist?: number[];
+  setName?: string;
+  setId?: number;
+  reqLvl?: number;
+  factionRestriction?: number;
+  scalingOptions?: Record<string, { ilvl?: number; stats?: Record<string, number> }>;
+  stats?: Record<string, number>;
+  // Fields the sim engine needs but the UI panels don't:
+  weaponType?: number;
+  handType?: number;
+  rangedWeaponType?: number;
+  qualityModifier?: number;
+  weaponSpeed?: number;
+  itemEffects?: unknown[];
+  limitCategory?: number;
+  unique?: boolean;
+  pseudoStats?: number[];
+  spellSchool?: number;
+}
+// Stat enum indices (proto/common.proto) to display names.
+export const STAT_NAMES: Record<string, string> = Object.fromEntries(statNames.map((name, i) => [String(i), name]));
+
+// Auras the official rotations check that the db's spell list doesn't name.
+const EXTRA_SPELLS: Record<number, { name: string; icon: string }> = {
+  22959: { name: 'Fire Vulnerability', icon: 'spell_fire_soulburn' },
+  12579: { name: "Winter's Chill", icon: 'spell_frost_chillingblast' },
+  // Mana returned by the Master of Elements talent (the talent itself is 29074).
+  29077: { name: 'Master of Elements', icon: 'spell_fire_masterofelements' },
+  // The proc of Enchant Weapon - Revelation (the enchant is 1248806).
+  1248808: { name: 'Revelation', icon: 'inv_misc_note_01' },
+};
+
+export const QUALITY_COLORS = ['#9d9d97', '#ffffff', '#2ac62a', '#3b9bff', '#d665ff', '#ff8000', '#e6cc80', '#e6cc80'];
+
+let dbPromise: Promise<ItemDb> | null = null;
+
+// One row of the db's `consumables` array (potions, flasks, food, scrolls,
+// elixirs, weapon oils…). Stats are the flat 37-slot engine stat array.
+export interface Consumable {
+  id: number;
+  name: string;
+  type: number; // 1 potion, 2 flask, 3 food, 4 scroll, 5 explosive, 6 imbue, 7 other
+  lvl?: number;
+  stats?: number[];
+  /** What kind of buff it is, e.g. "Critical Strike" (not every row has one). */
+  groupName?: string;
+  /** From the db's itemIcons, which cover every consumable. */
+  icon?: string;
+}
+
+/** What a consumable gives, as "Agility +25 and Crit…", else its kind ("Critical Strike"). */
+export function consumableSummary(c: Consumable): string {
+  const stats: ItemStats = {};
+  (c.stats ?? []).forEach((v, i) => {
+    const name = STAT_NAMES[String(i)];
+    if (name && v) stats[name] = (stats[name] ?? 0) + v;
+  });
+  return formatStats(stats) || c.groupName || '';
+}
+
+export interface ItemDb {
+  /** Items as shown, for those loaded so far (see loadItems, searchItems). */
+  itemsById: Map<number, WowItem>;
+  /** The engine's rows for items loaded one by one (loadItems). */
+  simItemsById: Map<number, RawItem>;
+  enchantsById: Map<number, WowEnchant>;
+  spellIconsById: Map<number, { name: string; icon: string }>;
+  consumablesById: Map<number, Consumable>;
+  core: CoreDb;
+}
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Item database failed to load (HTTP ${res.status})`);
+  return res.json();
+}
+
+/** The database with its core loaded; items arrive with loadItems and searchItems. */
+export function getItemDb(): Promise<ItemDb> {
+  if (!dbPromise) {
+    dbPromise = fetchJson<CoreDb>(`${DB_BASE}/core.json`).then(core => {
+      const spellIconsById = new Map(core.spellIcons.map(s => [s.id, { name: s.name, icon: s.icon }]));
+      for (const [id, s] of Object.entries(EXTRA_SPELLS)) if (!spellIconsById.has(+id)) spellIconsById.set(+id, s);
+      const icons = new Map(core.itemIcons.map(i => [i.id, i.icon]));
+      return {
+        itemsById: new Map(),
+        simItemsById: new Map(),
+        enchantsById: new Map(core.enchants.map(e => [e.effectId, e])),
+        spellIconsById,
+        consumablesById: new Map((core.consumables as Consumable[]).map(c => [c.id, { ...c, icon: icons.get(c.id) }])),
+        core,
+      };
+    });
+    dbPromise.catch(() => (dbPromise = null));
+  }
+  return dbPromise;
+}
+
+// Keeps an icon found on Wowhead (ensureItemIcon) when the item's row arrives again.
+function keepItem(db: ItemDb, item: WowItem): WowItem {
+  const known = db.itemsById.get(item.id);
+  if (known?.icon && !item.icon) item.icon = known.icon;
+  db.itemsById.set(item.id, item);
+  return item;
+}
+
+const itemLoads = new Map<number, Promise<void>>();
+const absentItems = new Set<number>();
+
+/**
+ * Loads items one by one (equipped, imported, compared gear) into the db,
+ * shown and as the engine takes them. Resolves true when any were new; an
+ * id the database lacks is remembered as such (isAbsentItem).
+ */
+export async function loadItems(ids: Iterable<number>): Promise<boolean> {
+  const db = await getItemDb();
+  const wanted = [...new Set(ids)].filter(id => id > 0 && !db.simItemsById.has(id) && !absentItems.has(id));
+  await Promise.all(
+    wanted.map(id => {
+      let p = itemLoads.get(id);
+      if (!p) {
+        p = fetch(`${DB_BASE}/items/${id}.json`)
+          .then(async res => {
+            if (res.status === 404) return void absentItems.add(id);
+            if (!res.ok) throw new Error(`Item ${id} failed to load (HTTP ${res.status})`);
+            const { item, sim } = (await res.json()) as { item: WowItem; sim: RawItem };
+            keepItem(db, item);
+            db.simItemsById.set(id, sim);
+          })
+          .finally(() => itemLoads.delete(id));
+        itemLoads.set(id, p);
+      }
+      return p;
+    }),
+  );
+  return wanted.length > 0;
+}
+
+/** True once loadItems found the database has no such item. */
+export const isAbsentItem = (id: number) => absentItems.has(id);
+
+/** True when every item of the gear is loaded, or known to be absent. */
+export const gearLoaded = (db: ItemDb, gear: Array<{ id: number } | null | undefined>) =>
+  gear.every(e => !e?.id || db.itemsById.has(e.id) || absentItems.has(e.id));
+
+/** Loads the items, then tells which of them the database has (for an Armory import). */
+export async function gearExists(ids: number[]): Promise<(id: number) => boolean> {
+  const db = await getItemDb();
+  await loadItems(ids);
+  return id => db.simItemsById.has(id);
+}
+
+const typeLoads = new Map<number, Promise<WowItem[]>>();
+
+// Every item of one item type (1 Head … 14 Ranged), as the search shows them.
+function loadItemType(type: number): Promise<WowItem[]> {
+  let p = typeLoads.get(type);
+  if (!p) {
+    p = Promise.all([getItemDb(), fetchJson<WowItem[]>(`${DB_BASE}/index/${type}.json`)]).then(([db, items]) =>
+      items.map(item => db.itemsById.get(item.id) ?? keepItem(db, item)),
+    );
+    p.catch(() => typeLoads.delete(type));
+    typeLoads.set(type, p);
+  }
+  return p;
+}
+
+const spellLookups = new Map<number, Promise<boolean>>();
+
+/**
+ * Names and icons for spells the database lacks (pets' abilities, procs),
+ * from Wowhead's Forever tooltips (through /api/wowhead), as wowsims.com
+ * fills its own gaps. Adds
+ * them to the db's spell map; resolves true when any were added.
+ */
+export async function ensureSpellNames(db: ItemDb, ids: Iterable<number>): Promise<boolean> {
+  const missing = [...new Set(ids)].filter(id => id > 0 && !db.spellIconsById.has(id));
+  const added = await Promise.all(
+    missing.map(id => {
+      let p = spellLookups.get(id);
+      if (!p) {
+        p = fetch(`/api/wowhead/spell/${id}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then((j: { name?: string; icon?: string } | null) => {
+            if (!j?.name) return false;
+            db.spellIconsById.set(id, { name: j.name, icon: j.icon || 'inv_misc_questionmark' });
+            return true;
+          })
+          .catch(() => false);
+        spellLookups.set(id, p);
+      }
+      return p;
+    }),
+  );
+  return added.some(Boolean);
+}
+
+export function consumablesOfType(db: ItemDb, type: number): Consumable[] {
+  // Type 0 (unknown) is left out of the db rows, like every proto default.
+  return [...db.consumablesById.values()].filter(c => (c.type ?? 0) === type).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function itemIconUrl(icon: string | undefined): string {
+  return `${ICON_BASE}/large/${icon || 'inv_misc_questionmark'}.jpg`;
+}
+
+// Items the rotations use that the database has no row for at all.
+const EXTRA_ITEMS: Record<number, { name: string; icon: string }> = {
+  5514: { name: 'Mana Agate', icon: 'inv_misc_gem_emerald_01' },
+};
+
+/** Any item's name: gear, consumables (potions, mana gems, runes…), or the few the database lacks. */
+export const itemName = (db: ItemDb, id: number): string | undefined =>
+  db.itemsById.get(id)?.name ?? db.consumablesById.get(id)?.name ?? EXTRA_ITEMS[id]?.name;
+
+/** Any item's icon URL, from the same places as itemName. */
+export function itemIconFor(db: ItemDb, id: number): string | undefined {
+  const icon = db.itemsById.get(id)?.icon ?? db.consumablesById.get(id)?.icon ?? EXTRA_ITEMS[id]?.icon;
+  return icon ? itemIconUrl(icon) : undefined;
+}
+
+const itemIconLookups = new Map<number, Promise<string | undefined>>();
+
+/**
+ * An item's icon. The database lacks it for many of Forever's own items, so
+ * those come from Wowhead's Forever tooltips (through /api/wowhead) and are kept
+ * on the db's item, so every later view of it has the icon.
+ */
+export async function ensureItemIcon(id: number): Promise<string | undefined> {
+  const db = await getItemDb();
+  const known = db.itemsById.get(id)?.icon;
+  if (known) return known;
+  let p = itemIconLookups.get(id);
+  if (!p) {
+    p = fetch(`/api/wowhead/item/${id}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((j: { icon?: string } | null) => {
+        const item = db.itemsById.get(id);
+        if (j?.icon && item) item.icon = j.icon;
+        return j?.icon;
+      })
+      .catch(() => undefined);
+    itemIconLookups.set(id, p);
+  }
+  return p;
+}
+
+export function spellIconUrl(icon: string): string {
+  return `${ICON_BASE}/large/${icon}.jpg`;
+}
+
+export async function getSpellIcon(spellId: number): Promise<{ name: string; icon: string } | null> {
+  const db = await getItemDb();
+  return db.spellIconsById.get(spellId) ?? null;
+}
+
+// Gear slot index (SLOTS order) to the engine's ItemType enum, which is what
+// an item's `type` holds (1 Head … 12 Trinket, 13 Weapon, 14 Ranged).
+const SLOT_ITEM_TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 12, 12, 13, 13, 14];
+
+export function slotAcceptsItem(slotIndex: number, item: WowItem): boolean {
+  if (item.type !== SLOT_ITEM_TYPES[slotIndex]) return false;
+  // Main-hand-only and two-handed weapons don't go in the off hand, nor
+  // off-hand-only ones (shields, held items) in the main hand.
+  if (slotIndex === 15 && (item.handType === 1 || item.handType === 4)) return false;
+  if (slotIndex === 14 && item.handType === 3) return false;
+  return true;
+}
+
+/** The gear slots (SLOTS indices) an item can go in. */
+export function slotsForItem(item: WowItem): number[] {
+  return SLOT_ITEM_TYPES.flatMap((_, i) => (slotAcceptsItem(i, item) ? [i] : []));
+}
+
+// --- Item search -----------------------------------------------------------
+
+export const ALL_SOURCES: SourceKind[] = ['crafted', 'quest', 'rep', 'pvp', 'dungeon', 'raid', 'soldBy', 'world'];
+
+export interface ItemFilters {
+  minIlvl: number | null;
+  maxIlvl: number | null;
+  /** Highest required level shown. */
+  maxReqLvl: number | null;
+  /** 'mine': the character's faction's items and both factions'. */
+  faction: 'mine' | 'any' | 'alliance' | 'horde';
+  /** Any of these qualities; empty = any. */
+  qualities: number[];
+  /** Every one of these stats (STAT_NAMES names); empty = any. */
+  stats: string[];
+  /** Sources shown; an item shows when any of its sources is. */
+  sources: SourceKind[];
+  /** Raids whose drops are hidden, by zone id. */
+  hiddenRaids: number[];
+}
+
+export const DEFAULT_ITEM_FILTERS: ItemFilters = {
+  minIlvl: null,
+  maxIlvl: null,
+  maxReqLvl: null,
+  faction: 'mine',
+  qualities: [],
+  stats: [],
+  sources: ALL_SOURCES,
+  hiddenRaids: [],
+};
+
+export type ItemSort = 'ilvl' | 'name' | 'quality' | 'reqLvl';
+
+export interface SearchOptions {
+  slotIndex?: number;
+  classId?: number;
+  /** The character's faction (1 Alliance, 2 Horde), for faction 'mine'. */
+  faction?: number;
+  query?: string;
+  filters?: ItemFilters;
+  sort?: ItemSort;
+  limit?: number;
+}
+
+// The heaviest armor each class wears at 60; heavier armor isn't offered.
+const CLASS_ARMOR: Record<number, number> = { 1: 4, 2: 4, 3: 3, 7: 3, 4: 2, 11: 2, 5: 1, 8: 1, 9: 1 };
+// Item types that are armor pieces (head, shoulders, chest, wrists, hands, waist, legs, feet); cloaks are cloth for all.
+const ARMOR_ITEM_TYPES = new Set([1, 3, 5, 6, 7, 8, 9, 10]);
+
+const RACE_FACTIONS: Record<string, number> = {
+  Human: 1,
+  Dwarf: 1,
+  NightElf: 1,
+  Gnome: 1,
+  HighOrderSkyborne: 1,
+  Orc: 2,
+  Undead: 2,
+  Tauren: 2,
+  Troll: 2,
+  BloodElf: 2,
+  WindshaperSkyborne: 2,
+};
+
+/** A race's faction (1 Alliance, 2 Horde), from the Armory's race name. */
+export const raceFaction = (race: string): number | undefined => RACE_FACTIONS[race.replace(/[\s'-]/g, '')];
+
+/** Items for a slot that pass the filters, best first by `sort`, and how many passed in all. */
+export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem[]; total: number }> {
+  // The slot's item type, or every type with a gear slot.
+  const types = opts.slotIndex !== undefined ? [SLOT_ITEM_TYPES[opts.slotIndex]] : [...new Set(SLOT_ITEM_TYPES)];
+  const candidates = (await Promise.all(types.map(loadItemType))).flat();
+  const q = opts.query?.trim().toLowerCase() ?? '';
+  const f = opts.filters ?? DEFAULT_ITEM_FILTERS;
+  const sources = new Set(f.sources);
+  const hiddenRaids = new Set(f.hiddenRaids);
+  const faction = f.faction === 'alliance' ? 1 : f.faction === 'horde' ? 2 : f.faction === 'mine' ? opts.faction : undefined;
+  const maxArmor = opts.classId ? CLASS_ARMOR[opts.classId] : undefined;
+  const out: WowItem[] = [];
+  for (const item of candidates) {
+    if (opts.slotIndex !== undefined ? !slotAcceptsItem(opts.slotIndex, item) : !slotsForItem(item).length) continue;
+    if (opts.classId && item.classAllowlist && !item.classAllowlist.includes(opts.classId)) continue;
+    if (maxArmor && ARMOR_ITEM_TYPES.has(item.type) && item.armorType > maxArmor) continue;
+    if (q && !item.name.toLowerCase().includes(q)) continue;
+    if (f.minIlvl !== null && item.ilvl < f.minIlvl) continue;
+    if (f.maxIlvl !== null && item.ilvl > f.maxIlvl) continue;
+    if (f.maxReqLvl !== null && (item.reqLvl ?? 0) > f.maxReqLvl) continue;
+    if (faction && item.faction && item.faction !== faction) continue;
+    if (f.qualities.length && !f.qualities.includes(item.quality)) continue;
+    if (f.stats.length && !f.stats.every(st => (item.stats[st] ?? 0) > 0)) continue;
+    if (item.sources.length && !item.sources.some(s => sources.has(s.kind) && !(s.kind === 'raid' && s.zoneId !== undefined && hiddenRaids.has(s.zoneId)))) continue;
+    out.push(item);
+  }
+  const sort = opts.sort ?? 'ilvl';
+  out.sort((a, b) =>
+    sort === 'name'
+      ? a.name.localeCompare(b.name)
+      : sort === 'quality'
+        ? b.quality - a.quality || b.ilvl - a.ilvl
+        : sort === 'reqLvl'
+          ? (b.reqLvl ?? 0) - (a.reqLvl ?? 0) || b.ilvl - a.ilvl
+          : b.ilvl - a.ilvl || b.quality - a.quality || a.name.localeCompare(b.name),
+  );
+  return { items: out.slice(0, opts.limit ?? 40), total: out.length };
+}
+
+/** The raids items drop in, by name. */
+export async function raidZones(): Promise<Array<{ id: number; name: string }>> {
+  return (await getItemDb()).core.raids;
+}
+
+export async function getEnchant(effectId: number): Promise<WowEnchant | undefined> {
+  const { enchantsById } = await getItemDb();
+  return enchantsById.get(effectId);
+}
+
+// Enchant stats arrive as a flat array indexed by the stat enum; convert to
+// named, non-zero amounts for display.
+export function enchantStatList(e: WowEnchant): ItemStats {
+  const stats: ItemStats = {};
+  e.stats.forEach((v, i) => {
+    const name = STAT_NAMES[String(i)];
+    if (name && v) stats[name] = (stats[name] ?? 0) + v;
+  });
+  return stats;
+}
+
+/**
+ * Stats for display, named as the upstream site shows them: spell damage and
+ * healing of the same amount are one "Spell Power", and armor and bonus armor
+ * are one "Armor". Order follows the stat list.
+ */
+export function displayStats(stats: ItemStats): Array<[string, number]> {
+  const out: Array<[string, number]> = [];
+  const hp = stats['Healing Power'] ?? 0;
+  const sd = stats['Spell Damage'] ?? 0;
+  const spellPower = hp > 0 && sd > 0 && Math.round(hp) === Math.round(sd);
+  const armor = (stats['Armor'] ?? 0) + (stats['Bonus Armor'] ?? 0);
+  for (const [name, value] of Object.entries(stats)) {
+    if (!value) continue;
+    if (spellPower && name === 'Healing Power') continue;
+    if (spellPower && name === 'Spell Damage') out.push(['Spell Power', value]);
+    else if (name === 'Armor' || name === 'Bonus Armor') {
+      if (!out.some(([n]) => n === 'Armor')) out.push(['Armor', armor]);
+    } else out.push([name, value]);
+  }
+  return out;
+}
+
+/** "Spell Power +5 and Armor +32". */
+export function formatStats(stats: ItemStats): string {
+  const parts = displayStats(stats).map(([name, value]) => `${name} +${value}`);
+  return parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : (parts[0] ?? '');
+}
+
+/**
+ * The enchants that fit a slot and the item in it. An enchant's `type` is
+ * the item type it goes on (extraTypes add more: armor kits, arcanums);
+ * weapon enchants also say whether they need a two-hander, a shield or an
+ * off-hand item.
+ */
+export async function enchantsForSlot(slotIndex: number, itemId?: number): Promise<Array<{ effectId: number; name: string; stats: ItemStats }>> {
+  const { enchantsById, simItemsById } = await getItemDb();
+  if (itemId) await loadItems([itemId]);
+  const itemType = SLOT_ITEM_TYPES[slotIndex];
+  const item = itemId ? simItemsById.get(itemId) : undefined;
+  const fitsWeapon = (enchantType: number | undefined) => {
+    const kind = enchantType ?? 0;
+    if (item?.weaponType === 7) return kind === 2; // shield
+    if (item?.weaponType === 5) return kind === 5; // held in off-hand
+    if (item?.handType === 4) return kind === 0 || kind === 1 || (kind === 4 && item.weaponType === 8); // two-hander (staff)
+    return kind === 0;
+  };
+  const out: Array<{ effectId: number; name: string; stats: ItemStats }> = [];
+  for (const e of enchantsById.values()) {
+    if (e.type !== itemType && !(e.extraTypes ?? []).includes(itemType)) continue;
+    if (itemType === 13 && !fitsWeapon(e.enchantType)) continue;
+    // Scopes go on bows, crossbows and guns only (not wands, relics or thrown).
+    if (itemType === 14 && ![1, 2, 3].includes(item?.rangedWeaponType ?? 0)) continue;
+    out.push({ effectId: e.effectId, name: e.name, stats: enchantStatList(e) });
+  }
+  return out;
+}

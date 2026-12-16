@@ -1,0 +1,135 @@
+import { component$, Slot, useSignal, useVisibleTask$ } from '@qwik.dev/core';
+import { displayStats, enchantStatList, itemIconUrl, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
+
+interface ItemTooltipProps {
+  item: WowItem | null;
+  enchant?: WowEnchant | null;
+  /** Which side of the anchor the tooltip opens on. */
+  side?: 'left' | 'right';
+  /** Stretch to the container's width (list rows), rather than fit the content. */
+  block?: boolean;
+}
+
+// WoW-style tooltip for an item, an enchant, or both. It is positioned
+// relative to the hovered element (never on top of it) and clamped to the
+// viewport. Repositions while visible so late-loading content (icons) and
+// window resizes don't leave it misplaced.
+export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side = 'right', block = false }) => {
+  const show = useSignal(false);
+  const ready = useSignal(false);
+  const anchorRef = useSignal<HTMLElement>();
+  const tipRef = useSignal<HTMLElement>();
+
+  // eslint-disable-next-line qwik/no-use-visible-task -- measures layout while shown
+  useVisibleTask$(({ track, cleanup }) => {
+    if (!track(show)) {
+      ready.value = false;
+      return;
+    }
+    const place = () => {
+      if (!anchorRef.value || !tipRef.value) return;
+      const anchor = anchorRef.value.getBoundingClientRect();
+      const tip = tipRef.value.getBoundingClientRect();
+      const gap = 8;
+
+      let left: number;
+      if (side === 'right') {
+        left = anchor.right + gap;
+        if (left + tip.width > window.innerWidth - 8) left = anchor.left - tip.width - gap;
+      } else {
+        left = anchor.left - tip.width - gap;
+        if (left < 8) left = anchor.right + gap;
+      }
+      // Prefer aligning tops; keep the box on screen vertically.
+      let top = anchor.top;
+      if (top + tip.height > window.innerHeight - 8) top = window.innerHeight - tip.height - 8;
+      top = Math.max(8, top);
+
+      tipRef.value.style.left = `${left}px`;
+      tipRef.value.style.top = `${top}px`;
+      ready.value = true;
+    };
+    // Measure right away so there is no flash at the wrong spot.
+    place();
+    // The tooltip's size changes when its icon image loads; keep up.
+    const observer = new ResizeObserver(place);
+    if (tipRef.value) observer.observe(tipRef.value);
+    window.addEventListener('resize', place);
+    cleanup(() => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    });
+  });
+
+  if (!item && !enchant) return <Slot />;
+
+  const color = item ? (QUALITY_COLORS[item.quality] ?? '#9d9d97') : '#34d399';
+  const statEntries = item ? displayStats(item.stats) : [];
+  const enchantStats = enchant ? displayStats(enchantStatList(enchant)) : [];
+
+  return (
+    <div
+      ref={anchorRef}
+      class={`relative max-w-full ${block ? 'flex w-full' : 'inline-flex'}`}
+      onMouseEnter$={() => (show.value = true)}
+      onMouseLeave$={() => (show.value = false)}
+    >
+      <Slot />
+      {show.value && (
+        <div
+          ref={tipRef}
+          class={`pointer-events-none fixed z-50 w-72 rounded-lg border border-sky-900 bg-slate-950/95 p-3 text-xs leading-relaxed shadow-2xl shadow-black/60 ${ready.value ? 'visible' : 'invisible'}`}
+        >
+          {item && (
+            <div class="flex gap-3">
+              {item.icon && (
+                <img
+                  src={itemIconUrl(item.icon)}
+                  alt=""
+                  width={36}
+                  height={36}
+                  class="h-9 w-9 shrink-0 rounded-sm border object-cover"
+                  style={{ borderColor: color }}
+                  onError$={(_, el) => (el.style.display = 'none')}
+                />
+              )}
+              <div class="min-w-0">
+                <div class="font-semibold leading-snug" style={{ color }}>
+                  {item.name}
+                </div>
+                {(item.ilvl > 0 || item.setName) && (
+                  <div class="text-slate-400">
+                    {item.ilvl > 0 ? `Item level ${item.ilvl}` : ''} {item.setName ? `· ${item.setName}` : ''}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+          {statEntries.length > 0 && (
+            <ul class="mt-2 space-y-0.5">
+              {statEntries.map(([name, value]) => (
+                <li key={name} class="text-slate-200">
+                  {name} +{value}
+                </li>
+              ))}
+            </ul>
+          )}
+          {enchant && (
+            <div class={item ? 'mt-2 border-t border-slate-800 pt-2' : ''}>
+              <div class="font-semibold text-emerald-300">{enchant.name}</div>
+              {enchantStats.length > 0 && (
+                <ul class="mt-1 space-y-0.5">
+                  {enchantStats.map(([name, value]) => (
+                    <li key={name} class="text-emerald-200/90">
+                      {name} +{value}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+});

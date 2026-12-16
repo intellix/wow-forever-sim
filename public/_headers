@@ -1,0 +1,9 @@
+# Cloudflare Pages headers. Qwik's build files are named by their content
+# hash, so they can be cached for good.
+/build/*
+  Cache-Control: public, max-age=31536000, immutable
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+# The wowsims engine and item database: the path names their version.
+/wowsims/*
+  Cache-Control: public, max-age=31536000, immutable

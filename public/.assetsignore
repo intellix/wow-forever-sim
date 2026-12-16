@@ -1,0 +1,3 @@
+# The worker and Pages-only routing file aren't static assets.
+_worker.js
+_routes.json

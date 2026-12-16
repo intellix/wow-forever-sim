@@ -1,0 +1,37 @@
+/*
+ * The Cloudflare entry: `npm run build` bundles it into dist/_worker.js, which
+ * `npm run deploy` ships as a Worker serving dist/ as static assets.
+ * Everything a visitor keeps lives in their browser, so the server only
+ * renders pages, proxies Armory and Wowhead lookups, and serves the wowsims
+ * engine and database pre-compressed (src/wowsimsAssets.ts); it needs no
+ * secrets.
+ */
+import { createQwikRouter, type PlatformCloudflarePages } from '@qwik.dev/router/middleware/cloudflare-pages';
+import render from './entry.ssr';
+import { wowsimsAsset } from './wowsimsAssets';
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+  interface QwikRouterPlatform extends PlatformCloudflarePages {}
+}
+
+const qwikRouter = createQwikRouter({ render });
+
+type Env = Parameters<typeof qwikRouter>[1];
+
+const fetch = async (request: Request, env: Env, ctx: PlatformCloudflarePages['ctx']): Promise<Response> => {
+  const url = new URL(request.url);
+  const asset = wowsimsAsset(url.pathname, request.headers.get('Accept-Encoding'));
+  if (asset) {
+    const stored = await env.ASSETS.fetch(new Request(new URL(asset.file, url)));
+    if (!stored.ok || !stored.body) return new Response('Not found', { status: 404 });
+    // Already compressed: sent as is ("manual"), not compressed again.
+    return new Response(stored.body, { headers: asset.headers, encodeBody: 'manual' } as ResponseInit);
+  }
+  // A file the snapshot doesn't have (an item the database lacks): a bare
+  // 404, not the site's page.
+  if (url.pathname.startsWith('/wowsims/')) return new Response('Not found', { status: 404 });
+  return qwikRouter(request, env, ctx);
+};
+
+export { fetch };

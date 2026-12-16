@@ -1,0 +1,163 @@
+import { component$, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
+import type { SimRunSummary } from '~/lib/types';
+import { encounterKey, encounterLabel, previousComparable } from '~/lib/runs';
+
+interface TimelineProps {
+  runs: SimRunSummary[];
+  activeRunId: string | null;
+  onSelect$: QRL<(run: SimRunSummary) => void>;
+  onRestore$: QRL<(run: SimRunSummary) => void>;
+  onDelete$: QRL<(run: SimRunSummary) => void>;
+}
+
+function formatDps(n: number): string {
+  return n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+}
+
+// Run timestamps in the viewer's own locale and time zone. The server can't
+// know either, so it renders a neutral UTC form that's swapped on the client.
+const LocalTime = component$<{ iso: string }>(({ iso }) => {
+  const text = useSignal(new Date(iso).toISOString().slice(0, 16).replace('T', ' ') + ' UTC');
+  // eslint-disable-next-line qwik/no-use-visible-task -- needs the viewer's locale and time zone
+  useVisibleTask$(() => {
+    text.value = new Date(iso).toLocaleString();
+  });
+  return <span>{text.value}</span>;
+});
+
+export const Timeline = component$<TimelineProps>(({ runs, activeRunId, onSelect$, onRestore$, onDelete$ }) => {
+  if (runs.length === 0) {
+    return (
+      <div class="rounded-lg border border-dashed border-slate-700 p-6 text-center text-sm text-slate-400">
+        Run a simulation to start this build's progress timeline. Each result is saved so you can see exactly what
+        increased or decreased your DPS.
+      </div>
+    );
+  }
+
+  // Runs are only ranked against runs of the same encounter (fight length,
+  // target): a 2-minute fight's DPS isn't better than a 3-minute fight's.
+  const keys = runs.map(r => encounterKey(r.config));
+  const range = new Map<string, { best: number; worst: number; count: number }>();
+  runs.forEach((r, i) => {
+    if (r.pending) return;
+    const cur = range.get(keys[i]) ?? { best: -Infinity, worst: Infinity, count: 0 };
+    range.set(keys[i], { best: Math.max(cur.best, r.dps), worst: Math.min(cur.worst, r.dps), count: cur.count + 1 });
+  });
+  const mixed = range.size > 1;
+
+  return (
+    <ol class="relative space-y-3 border-l border-slate-700 pl-6">
+      {/* Newest first: the baseline sits at the bottom, changes stack upward. */}
+      {runs.map((_, j) => runs.length - 1 - j).map(index => {
+        const run = runs[index];
+        if (run.pending) {
+          // The imported setup, not simulated yet: there to restore (undo
+          // every change), and filled in by simulating it unchanged.
+          return (
+            <li key={run.id} class="relative">
+              <span class="absolute left-[-31px] top-2 h-3 w-3 rounded-full border-2 border-dashed border-slate-400 bg-slate-800" />
+              <div class="rounded-lg border border-dashed border-slate-700 bg-slate-800/30 p-3">
+                <div class="flex items-baseline justify-between gap-4">
+                  <div class="min-w-0">
+                    <div class="truncate text-sm font-medium text-slate-100">{run.label}</div>
+                    <div class="text-xs text-slate-400">The setup as imported · not simulated yet</div>
+                  </div>
+                  <div class="text-lg font-bold text-slate-500">—</div>
+                </div>
+                <p class="mt-1 text-[11px] text-slate-500">Simulate before changing anything to give it a DPS.</p>
+                <div class="mt-2 flex gap-2 text-xs">
+                  <button onClick$={() => onRestore$(run)} class="rounded-sm bg-slate-700 px-2 py-1 text-slate-200 hover:bg-slate-600" title="Undo every change since the import">
+                    Restore this setup
+                  </button>
+                </div>
+              </div>
+            </li>
+          );
+        }
+        // Delta is against the previous run of the same encounter.
+        const prev = previousComparable(runs, keys[index], index);
+        const delta = prev ? run.dps - prev.dps : null;
+        const { best, worst, count } = range.get(keys[index])!;
+        const isBest = run.dps === best && count > 1;
+        const isWorst = run.dps === worst && count > 1;
+        const pct = worst === best ? 1 : (run.dps - worst) / (best - worst);
+        return (
+          <li key={run.id} class="relative">
+            <span
+              class={`absolute left-[-31px] top-2 h-3 w-3 rounded-full border-2 ${
+                run.id === activeRunId
+                  ? 'border-amber-200 bg-amber-400'
+                  : isBest
+                    ? 'border-emerald-300 bg-emerald-500'
+                    : 'border-slate-400 bg-slate-600'
+              }`}
+            />
+            <div
+              class={`rounded-lg border p-3 transition-colors ${
+                run.id === activeRunId
+                  ? 'border-amber-400/60 bg-amber-400/5'
+                  : 'border-slate-700 bg-slate-800/40 hover:bg-slate-800/80'
+              }`}
+              onClick$={() => onSelect$(run)}
+              role="button"
+              tabIndex={0}
+              onKeyDown$={e => {
+                if (e.key === 'Enter') onSelect$(run);
+              }}
+            >
+              <div class="flex items-baseline justify-between gap-4">
+                <div class="min-w-0">
+                  <div class="truncate text-sm font-medium text-slate-100">{run.label || 'Simulation'}</div>
+                  <div class="text-xs text-slate-400">
+                    {mixed && <span class="mr-1.5 rounded-sm bg-slate-700/70 px-1 py-px text-[10px] font-medium text-slate-300">{encounterLabel(run.config)}</span>}
+                    <LocalTime iso={run.createdAt} /> · {run.iterations.toLocaleString('en-US')} iterations
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div
+                    class={`text-lg font-bold tabular-nums ${isBest ? 'text-emerald-400' : isWorst ? 'text-rose-400' : 'text-slate-100'}`}
+                  >
+                    {formatDps(run.dps)}
+                  </div>
+                  <div class="text-[10px] text-slate-500">DPS ± {formatDps(Math.round((run.dpsHigh - run.dpsLow) / 2))}</div>
+                </div>
+              </div>
+
+              {delta !== null && delta !== 0 && (
+                <div class={`mt-1 text-xs font-medium ${delta > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                  {delta > 0 ? '▲' : '▼'} {formatDps(Math.abs(delta))} DPS vs previous{mixed ? ` ${encounterLabel(run.config)}` : ''} run ({delta > 0 ? '+' : ''}
+                  {((delta / prev!.dps) * 100).toFixed(1)}%)
+                </div>
+              )}
+
+              <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-700">
+                <div
+                  class={`h-full rounded-full ${isBest ? 'bg-emerald-500' : isWorst ? 'bg-rose-500' : 'bg-sky-500'}`}
+                  style={{ width: `${Math.max(pct * 100, 4)}%` }}
+                />
+              </div>
+
+              <div class="mt-2 flex gap-2 text-xs">
+                <button
+                  stoppropagation:click
+                  onClick$={() => onRestore$(run)}
+                  class="rounded-sm bg-slate-700 px-2 py-1 text-slate-200 hover:bg-slate-600"
+                >
+                  Restore this setup
+                </button>
+                <button
+                  stoppropagation:click
+                  onClick$={() => onDelete$(run)}
+                  class="rounded-sm bg-slate-800 px-2 py-1 text-slate-400 hover:bg-slate-700"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+});

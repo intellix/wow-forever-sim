@@ -1,0 +1,15 @@
+// Guild Forge on Cloudflare Workers: the Qwik build's worker renders pages
+// and proxies Armory lookups; everything in dist/ is served as static assets.
+// Deploy with `npm run deploy`.
+{
+  "name": "guild-forge",
+  "main": "./dist/_worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    // Qwik's middleware falls back to this binding for static files.
+    "binding": "ASSETS"
+  },
+  "observability": { "enabled": true }
+}
