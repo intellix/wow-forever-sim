@@ -26,6 +26,8 @@ import {
   type WorkspaceState,
 } from '~/lib/workspace';
 import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore';
+import { rulesetLabel } from '~/lib/characters';
+import { SITE } from '~/lib/site';
 import { restoreScroll } from '~/lib/scrollAnchor';
 import { rememberLayout } from '~/lib/layoutMemory';
 import { AppHeader } from '~/components/AppHeader';
@@ -452,16 +454,44 @@ export default component$(() => {
 const TITLE = 'Sweaty Sim — WoW Forever DPS Simulator';
 const DESCRIPTION = 'Import your WoW Forever character, swap gear, enchants and talents, and track every DPS simulation on a progress timeline.';
 
-export const head: DocumentHead = {
-  title: TITLE,
-  meta: [
-    { name: 'description', content: DESCRIPTION },
-    // How a shared link previews (Discord, Slack…).
-    { property: 'og:site_name', content: 'Sweaty Sim' },
-    { property: 'og:title', content: TITLE },
-    { property: 'og:description', content: DESCRIPTION },
-    { property: 'og:type', content: 'website' },
-    { property: 'og:image', content: 'https://sweatysim.com/logo-512.png' },
-    { name: 'twitter:card', content: 'summary' },
-  ],
+// What search engines read about the site: a free web app.
+const STRUCTURED_DATA = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: 'Sweaty Sim',
+  url: `${SITE}/`,
+  description: DESCRIPTION,
+  applicationCategory: 'GameApplication',
+  operatingSystem: 'Any (in the browser)',
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  image: `${SITE}/logo-512.png`,
+});
+
+// The homepage, or a character link's page, named after its characters
+// ("Hylobatidae Monkey (EU · PvP)"), each with its one canonical address.
+export const head: DocumentHead = ({ params, url }) => {
+  const characters = parseCharacterLinks(params.characters).map(
+    l => `${characterDisplayName(l.name)}${l.region || l.ruleset ? ` (${[l.region?.toUpperCase(), l.ruleset && rulesetLabel(l.ruleset)].filter(Boolean).join(' · ')})` : ''}`,
+  );
+  const title = characters.length ? `${characters.join(', ')} — WoW Forever DPS · Sweaty Sim` : TITLE;
+  const description = characters.length
+    ? `${characters.join(', ')} on WoW Forever: DPS simulated from the Armory's gear and talents. Swap gear, enchants and talents and see what each change does.`
+    : DESCRIPTION;
+  const canonical = `${SITE}${url.pathname}`;
+  return {
+    title,
+    meta: [
+      { name: 'description', content: description },
+      // How a shared link previews (Discord, Slack…).
+      { property: 'og:site_name', content: 'Sweaty Sim' },
+      { property: 'og:title', content: title },
+      { property: 'og:description', content: description },
+      { property: 'og:type', content: 'website' },
+      { property: 'og:url', content: canonical },
+      { property: 'og:image', content: `${SITE}/logo-512.png` },
+      { name: 'twitter:card', content: 'summary' },
+    ],
+    links: [{ rel: 'canonical', href: canonical }],
+    scripts: characters.length ? [] : [{ type: 'application/ld+json', script: STRUCTURED_DATA }],
+  };
 };

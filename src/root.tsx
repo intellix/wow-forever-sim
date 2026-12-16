@@ -16,6 +16,9 @@ export default component$(() => {
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
         <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        {/* Installable to a home screen; the browser's bars in the header's colour. */}
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <meta name="theme-color" content="#020617" />
         {/* The header's wordmark font, before the header paints. */}
         <link rel="preload" href={wordmarkFont} as="font" type="font/woff2" crossOrigin="" />
         {/* The loading skeleton in the shape last seen (src/lib/layoutMemory.ts), before anything paints. */}

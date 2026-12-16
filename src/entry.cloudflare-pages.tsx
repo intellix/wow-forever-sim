@@ -9,6 +9,7 @@
 import { createQwikRouter, type PlatformCloudflarePages } from '@qwik.dev/router/middleware/cloudflare-pages';
 import render from './entry.ssr';
 import { wowsimsAsset } from './wowsimsAssets';
+import { sitemapXml } from './server/sitemap';
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-empty-object-type
@@ -31,6 +32,9 @@ const fetch = async (request: Request, env: Env, ctx: PlatformCloudflarePages['c
     url.hostname = SITE_HOST;
     return Response.redirect(url.toString(), 301);
   }
+  if (url.pathname === '/sitemap.xml') {
+    return new Response(sitemapXml(), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+  }
   const asset = wowsimsAsset(url.pathname, request.headers.get('Accept-Encoding'));
   if (asset) {
     const stored = await env.ASSETS.fetch(new Request(new URL(asset.file, url)));
@@ -41,7 +45,14 @@ const fetch = async (request: Request, env: Env, ctx: PlatformCloudflarePages['c
   // A file the snapshot doesn't have (an item the database lacks): a bare
   // 404, not the site's page.
   if (url.pathname.startsWith('/wowsims/')) return new Response('Not found', { status: 404 });
-  return qwikRouter(request, env, ctx);
+  const response = await qwikRouter(request, env, ctx);
+  // A version preview (<id>-guild-forge.….workers.dev): not for search engines.
+  if (url.hostname.endsWith('.workers.dev')) {
+    const marked = new Response(response.body, response);
+    marked.headers.set('X-Robots-Tag', 'noindex');
+    return marked;
+  }
+  return response;
 };
 
 export { fetch };

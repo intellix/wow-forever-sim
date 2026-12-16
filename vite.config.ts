@@ -9,6 +9,7 @@ import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync } from 'node:fs';
 import { wowsimsAsset } from './src/wowsimsAssets.ts';
+import { sitemapXml } from './src/server/sitemap.ts';
 
 // The dev server's side of src/wowsimsAssets.ts: the wowsims engine and
 // database pieces from public/, pre-compressed, as the Cloudflare entry serves them.
@@ -17,6 +18,10 @@ const wowsimsAssets = (): Plugin => ({
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const pathname = (req.url ?? '').split('?')[0];
+      if (pathname === '/sitemap.xml') {
+        res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+        return res.end(sitemapXml());
+      }
       const asset = wowsimsAsset(pathname, String(req.headers['accept-encoding'] ?? ''));
       const file = asset ? `public${asset.file}` : `public${pathname}`;
       // A file the snapshot doesn't have: a bare 404, as on Cloudflare.

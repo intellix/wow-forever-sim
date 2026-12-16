@@ -1,0 +1,6 @@
+# Sweaty Sim: every page may be crawled, but not the API behind them.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://sweatysim.com/sitemap.xml

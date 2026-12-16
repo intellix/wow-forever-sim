@@ -1,0 +1,14 @@
+{
+  "name": "Sweaty Sim — WoW Forever DPS Simulator",
+  "short_name": "Sweaty Sim",
+  "description": "Import your WoW Forever character, swap gear, enchants and talents, and track every DPS simulation on a progress timeline.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#020617",
+  "icons": [
+    { "src": "/logo-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

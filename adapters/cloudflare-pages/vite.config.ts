@@ -12,6 +12,8 @@ export default extendConfig(baseConfig, () => {
         input: ['src/entry.cloudflare-pages.tsx', '@qwik-router-config'],
       },
     },
-    plugins: [cloudflarePagesAdapter()],
+    // No sitemap from the adapter (it lists only pre-rendered pages: none);
+    // the worker serves its own (src/server/sitemap.ts).
+    plugins: [cloudflarePagesAdapter({ ssg: { sitemapOutFile: null } })],
   };
 });

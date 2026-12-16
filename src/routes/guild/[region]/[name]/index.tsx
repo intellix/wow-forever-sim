@@ -50,9 +50,10 @@ export default component$(() => {
   );
 });
 
-export const head: DocumentHead = ({ resolveValue }) => {
+export const head: DocumentHead = ({ resolveValue, url }) => {
   const data = resolveValue(useGuild);
-  if (!('roster' in data)) return { title: 'Guild not found — Sweaty Sim' };
+  if (!('roster' in data)) return { title: 'Guild not found — Sweaty Sim', meta: [{ name: 'robots', content: 'noindex' }] };
+  const canonical = `https://sweatysim.com${url.pathname}`;
   const g = data.roster;
   const title = `${g.name} — Sweaty Sim`;
   const description = `${g.name}, a ${g.faction} guild on WoW Forever (${g.region.toUpperCase()}): ${g.members.length} members. Simulate everyone's DPS side by side.`;
@@ -63,8 +64,10 @@ export const head: DocumentHead = ({ resolveValue }) => {
       { property: 'og:site_name', content: 'Sweaty Sim' },
       { property: 'og:title', content: title },
       { property: 'og:description', content: description },
+      { property: 'og:url', content: canonical },
       { property: 'og:image', content: 'https://sweatysim.com/logo-512.png' },
       { name: 'twitter:card', content: 'summary' },
     ],
+    links: [{ rel: 'canonical', href: canonical }],
   };
 };
