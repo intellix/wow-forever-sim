@@ -89,13 +89,20 @@ export default component$(() => {
   useVisibleTask$(
     async () => {
       db.value = noSerialize(await getItemDb());
-      // Then start the sim engine in the background, so the first Simulate
-      // doesn't wait for its download.
-      const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 500));
-      idle(() => warmEngine());
     },
     { strategy: 'document-ready' },
   );
+
+  // The sim engine (4 MB) loads only once a character is open, then in the
+  // background while the browser is idle, so the first Simulate doesn't wait
+  // for it. A visit that never opens one (the homepage, a quick look) skips it.
+  // eslint-disable-next-line qwik/no-use-visible-task -- starts a download in the browser
+  useVisibleTask$(({ track }) => {
+    const open = track(() => ws.restored && ws.tabs.length > 0);
+    if (!open) return;
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => setTimeout(cb, 500));
+    idle(() => warmEngine());
+  });
 
   // Every open character's gear (and what it was imported with) loads item
   // by item; the panels show it as it arrives.
