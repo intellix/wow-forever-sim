@@ -55,7 +55,7 @@ export const TalentsSkeleton = () => (
           </div>
           <div class="grid grid-cols-4 gap-2 p-2.5">
             {Array.from({ length: 24 }, (_, i) => (
-              <Bar key={i} class={`h-11 w-11 rounded-md ${(i * 7 + t) % 3 === 0 ? 'opacity-0' : ''}`} />
+              <Bar key={i} class={`h-[50px] w-[50px] rounded-md ${(i * 7 + t) % 3 === 0 ? 'opacity-0' : ''}`} />
             ))}
           </div>
         </div>

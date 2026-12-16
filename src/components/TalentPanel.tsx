@@ -35,10 +35,10 @@ interface TalentPanelProps {
 
 const CLASS_IDS = [1, 2, 3, 4, 5, 7, 8, 9, 11];
 
-const CELL = 44; // px per grid cell
+const CELL = 50; // px per grid cell (three trees still fit side by side in the wide layout)
 const GAP = 8; // grid gap, must match the grid's gap below
 const PADDING = 10; // grid padding, must match the grid's padding below
-const ICON = 36; // talent icon size
+const ICON = 42; // talent icon size
 
 // Top-left corner of a cell in SVG space — same layout as the grid.
 function cellOrigin(rowIdx: number, colIdx: number) {

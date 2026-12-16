@@ -3,7 +3,7 @@
 // engine's APL JSON directly (see lib/rotation.ts), so loaded presets keep
 // everything — parts the builder can't edit are shown read-only.
 
-import { component$, useComputed$, useContext, useContextProvider, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
+import { $, Fragment, component$, useComputed$, useContext, useContextProvider, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
 import type { BuildConfig } from '~/lib/types';
 import {
   EMPTY_ROTATION,
@@ -693,6 +693,28 @@ const starterSpell = (lists: PickLists | null, rot: Rotation): number | undefine
   return used[used.length - 1] ?? options.find(o => o.itemId === undefined)?.ranks[0]?.id;
 };
 
+// The gap above a rule, which adds one there: a line and "+ Add rule here"
+// on hover (on a touch screen, a faint "+" always).
+const InsertPoint = ({ index, onInsert$ }: { index: number; onInsert$: QRL<(at: number) => void> }) => {
+  const label = index === 0 ? 'Add a rule at the top' : `Add a rule above rule ${index + 1}`;
+  return (
+    <div class="relative h-1.5">
+      <button
+        onClick$={() => onInsert$(index)}
+        class="absolute inset-x-0 -inset-y-1.5 z-10 flex items-center justify-center opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-70"
+        title={label}
+        aria-label={label}
+      >
+        <span class="absolute inset-x-2 top-1/2 h-px -translate-y-1/2 bg-sky-500/70 pointer-coarse:hidden" aria-hidden="true" />
+        <span class="relative flex items-center gap-1 rounded-full border border-sky-500/70 bg-slate-900 px-1.5 py-px text-[10px] font-medium text-sky-300 pointer-coarse:px-0.5">
+          <Plus class="h-3 w-3" />
+          <span class="pointer-coarse:hidden">Add rule here</span>
+        </span>
+      </button>
+    </div>
+  );
+};
+
 export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$, result }) => {
   const showPrepull = useSignal(false);
   // Collapsed (a Rogue's rules are long): remembered in this browser.
@@ -768,6 +790,12 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
     result?.actions && ruleRefs[i].length
       ? { value: ruleRefs[i].reduce((sum, k) => sum + (castsBy.get(k) ?? 0), 0), shared: ruleRefs[i].some(k => (usedBy.get(k) ?? 0) > 1) }
       : null;
+
+  // A new rule (a spell the character has, no condition) at a place in the list.
+  const insertRule = $((at: number) => {
+    const rule: RotRule = { id: newRuleId(), action: castAction({ spellId: starterSpell(lists.value, rot) }), condition: null };
+    onChange$({ ...rot, priority: [...rot.priority.slice(0, at), rule, ...rot.priority.slice(at)] });
+  });
 
   return (
     <div class="space-y-3">
@@ -846,11 +874,13 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
             {result?.actions ? ' The numbers on the right are casts per fight in your last simulation.' : ''}
           </p>
 
-          {/* Priority list: the engine runs the first rule whose condition holds */}
-          <div class="space-y-1.5">
+          {/* Priority list: the engine runs the first rule whose condition holds.
+              Each gap (and above the first rule) can add a rule right there. */}
+          <div>
             {rot.priority.map((r, i) => (
+              <Fragment key={r.id}>
+              <InsertPoint index={i} onInsert$={insertRule} />
               <RuleRow
-                key={r.id}
                 rule={r}
                 index={i}
                 isLast={i === rot.priority.length - 1}
@@ -868,6 +898,7 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
                   onChange$({ ...rot, priority: next });
                 }}
               />
+              </Fragment>
             ))}
             {!rot.priority.length && (
               <p class="rounded-lg border border-dashed border-slate-700 px-3 py-4 text-center text-xs text-slate-500">
@@ -877,16 +908,8 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
           </div>
 
           <button
-            onClick$={() =>
-              onChange$({
-                ...rot,
-                priority: [
-                  ...rot.priority,
-                  { id: newRuleId(), action: castAction({ spellId: starterSpell(lists.value, rot) }), condition: null },
-                ],
-              })
-            }
-            class="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-2 text-xs text-slate-400 transition-colors hover:border-sky-500 hover:text-sky-300"
+            onClick$={() => insertRule(rot.priority.length)}
+            class="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-slate-600 py-2 text-xs text-slate-400 transition-colors hover:border-sky-500 hover:text-sky-300"
           >
             <Plus class="h-3.5 w-3.5" />
             Add rule
