@@ -33,6 +33,19 @@ interface TalentFile {
 }
 const TALENT_FILES = import.meta.glob<TalentFile>(['../data/talents/*.json'], { import: 'default' });
 
+// The trees' background pictures, served by this site as WebP (Vite's image
+// pipeline converts them at build time; scripts/extract-talents.mjs saves
+// them), by the picture's id in its Wowhead address (…/tbc/41.jpg).
+const BACKGROUNDS = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../media/talents/*.jpg', { eager: true, query: { format: 'webp', quality: '72' }, import: 'default' }),
+  ).map(([file, url]) => [/(\d+)\.jpg$/.exec(file)![1], url]),
+);
+const localBackground = (url: string | undefined) => {
+  const id = /\/(\d+)\.jpg$/.exec(url ?? '')?.[1];
+  return (id && BACKGROUNDS[id]) || url;
+};
+
 // Resolves to null when the trees fail to load; a failed load isn't cached,
 // so the next call retries.
 export function getTalentTrees(classId: number): Promise<TalentTree[] | null> | null {
@@ -42,7 +55,11 @@ export function getTalentTrees(classId: number): Promise<TalentTree[] | null> | 
   if (!TALENT_TREES[classId]) {
     TALENT_TREES[classId] = load()
       .then(({ trees, tips }) =>
-        trees.map(tree => ({ ...tree, talents: tree.talents.map(t => ({ ...t, ...(tips[t.spellId] ?? {}) })) })),
+        trees.map(tree => ({
+          ...tree,
+          backgroundUrl: localBackground(tree.backgroundUrl),
+          talents: tree.talents.map(t => ({ ...t, ...(tips[t.spellId] ?? {}) })),
+        })),
       )
       .catch(() => {
         delete TALENT_TREES[classId];

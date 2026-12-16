@@ -3,11 +3,14 @@
 // ability talent's cost/cast/cooldown lines), from wowsims' tooltip files,
 // all at the engine's version. Run by `npm run sync:wowsims`.
 //
+// Each tree's background picture is saved to src/media/talents/<id>.jpg,
+// which the site serves itself as WebP (src/lib/talents.ts).
+//
 // wowsims writes numbers that grow with the player as formulas over their
 // stats; here those are worked out at level 60 with no stats, i.e. each
 // talent's base numbers.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,6 +21,16 @@ const TREES = `${REPO}/ui/sim/talents/trees`;
 const TOOLTIPS = [`${REPO}/assets/database/tooltips.json`, `${REPO}/assets/database/tooltips_extra.json`];
 const CLASSES = ['warrior', 'paladin', 'hunter', 'rogue', 'priest', 'shaman', 'mage', 'warlock', 'druid'];
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/data/talents');
+const BACKGROUNDS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src/media/talents');
+
+// A tree's background, kept once (its id names the picture).
+async function saveBackground(url) {
+  const id = /\/(\d+)\.jpg$/.exec(url ?? '')?.[1];
+  if (!id || existsSync(path.join(BACKGROUNDS, `${id}.jpg`))) return;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+  writeFileSync(path.join(BACKGROUNDS, `${id}.jpg`), Buffer.from(await r.arrayBuffer()));
+}
 
 const json = async url => {
   const r = await fetch(url);
@@ -75,8 +88,10 @@ const tooltips = await Promise.all(TOOLTIPS.map(json));
 const spell = id => tooltips.map(t => t.spells?.[id]).find(Boolean);
 
 mkdirSync(OUT, { recursive: true });
+mkdirSync(BACKGROUNDS, { recursive: true });
 for (const cls of CLASSES) {
   const trees = await json(`${TREES}/${cls}.json`);
+  for (const tree of trees) await saveBackground(tree.backgroundUrl);
   const tips = {};
   let missing = 0;
   for (const tree of trees) {
