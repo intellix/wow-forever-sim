@@ -175,7 +175,16 @@ export function characterDisplayName(name: string): string {
 export function tabLabel(t: WorkspaceTab): string {
   if (t.characterName) return characterDisplayName(t.characterName);
   if (t.buildName) return t.buildName;
-  return 'New build';
+  return specLabel(t.config) ?? 'New build';
+}
+
+/** A build's spec as a name: "Protection Warrior", or "Hunter" for a class with the one spec. */
+export function specLabel(config: Pick<BuildConfig, 'classId' | 'talents' | 'spec'>): string | null {
+  const spec = specOf(config);
+  if (!spec) return null;
+  const className = CLASS_NAMES[spec.classId] ?? '';
+  const only = specsOfClass(spec.classId).filter(s => s.supported).length === 1;
+  return only && spec.name === className ? className : `${spec.name} ${className}`;
 }
 
 /** The tab's latest simulated DPS (its shown result, else its last run), or null before any. */
@@ -188,7 +197,7 @@ export function tabDps(t: WorkspaceTab): number | null {
 export function tabTitle(t: WorkspaceTab): string {
   return t.characterName
     ? `${characterDisplayName(t.characterName)} (${t.region.toUpperCase()} · ${t.ruleset.toUpperCase()}) · ${CLASS_NAMES[t.config.classId] ?? ''}`
-    : 'Blank build';
+    : `A blank ${specLabel(t.config) ?? ''} build`.replace('  ', ' ');
 }
 
 export function activeTabOf(ws: WorkspaceState): WorkspaceTab | null {

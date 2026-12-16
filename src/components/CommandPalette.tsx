@@ -7,12 +7,13 @@
 
 import { $, component$, useContext, useOnDocument, useSignal, useTask$, useVisibleTask$ } from '@qwik.dev/core';
 import { CLASS_COLORS, CLASS_NAMES, SLOTS, SLOT_LABELS, type GearEntry, type Region, type RulesetKey } from '~/lib/types';
-import { DEFAULT_ITEM_FILTERS, QUALITY_COLORS, raceFaction, searchItems, slotsForItem, type ItemFilters, type ItemSort, type WowItem } from '~/lib/wowDb';
+import { DEFAULT_ITEM_FILTERS, QUALITY_COLORS, raceFaction, searchItems, slotsForItem, spellIconUrl, type ItemFilters, type ItemSort, type WowItem } from '~/lib/wowDb';
 import { characterLink, linkMatches, parseCharacterLinks } from '~/lib/wowClient';
 import { characterKey, knownCharacters, loadLastImport, loadRecent, rememberImport, rulesetLabel, type KnownCharacter } from '~/lib/characters';
 import { importCharacter } from '~/lib/importCharacter';
 import { copyShareLink } from '~/lib/localStore';
-import { ItemDbContext, WorkspaceContext, activeTabOf, characterDisplayName, openTab, plain, tabFromImport, tabLabel } from '~/lib/workspace';
+import { ItemDbContext, WorkspaceContext, activeTabOf, blankConfigFor, blankTab, characterDisplayName, openTab, plain, specLabel, tabFromImport, tabLabel } from '~/lib/workspace';
+import { SPECS, classCrest, specIcon } from '~/lib/specs';
 import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
 import { wowheadUrl } from '~/lib/wowhead';
@@ -51,6 +52,19 @@ const ACTIONS: Array<{ id: ActionId; label: string; words: string }> = [
   { id: 'blank', label: 'Start a blank build', words: 'blank new empty build start' },
 ];
 
+// A new build to start: each spec the sim supports, as "Protection Warrior",
+// or by its class alone when that's its only one ("Hunter").
+const NEW_BUILDS = SPECS.filter(s => s.supported).map(s => ({
+  specKey: s.key,
+  classId: s.classId,
+  label: specLabel({ classId: s.classId, talents: '', spec: s.key }) ?? s.name,
+}));
+// Every word typed starts a word of the build's name ("prot", "feral cat", "hunt").
+const buildMatches = (label: string, q: string) => {
+  const words = label.toLowerCase().split(/[\s/()]+/).filter(Boolean);
+  return q.split(/\s+/).filter(Boolean).every(w => words.some(x => x.startsWith(w)));
+};
+
 // "guild invictus reborn" (or "g: …"): a guild to look up.
 const guildInQuery = (q: string) => /^(?:guild|g:)\s+(.{2,40})$/i.exec(q)?.[1].trim();
 
@@ -60,7 +74,8 @@ type Row =
   | { kind: 'tab'; key: string; label: string; detail: string; classId: number }
   | { kind: 'item'; item: WowItem }
   | { kind: 'action'; id: ActionId; label: string }
-  | { kind: 'guild'; name: string; region: Region };
+  | { kind: 'guild'; name: string; region: Region }
+  | { kind: 'build'; specKey: string; classId: number; label: string };
 
 export const CommandPalette = component$(() => {
   const ws = useContext(WorkspaceContext);
@@ -154,6 +169,10 @@ export const CommandPalette = component$(() => {
   const itemSection = { title: 'Items', rows: itemRows };
   const actions = { title: 'Actions', rows: actionRows };
   if (guildRows.length) sections.push({ title: 'Guilds', rows: guildRows });
+  // New builds, for a class or spec typed ("hunter", "prot"): first.
+  const buildRows: Row[] =
+    q.length >= 3 && !guildName ? NEW_BUILDS.filter(b => buildMatches(b.label, words)).map(b => ({ kind: 'build', ...b })) : [];
+  if (buildRows.length) sections.push({ title: 'New builds', rows: buildRows });
   sections.push(...(actionFirst ? [actions] : []), ...(charactersFirst ? [characters, itemSection] : [itemSection, characters]), ...(actionFirst ? [] : [actions]));
   const visible = sections.filter(s => s.rows.length);
   const rows = visible.flatMap(s => s.rows);
@@ -195,6 +214,14 @@ export const CommandPalette = component$(() => {
         ws.showPalette = false;
       } catch (e) {
         note.value = e instanceof Error ? e.message : 'Import failed.';
+      } finally {
+        busy.value = null;
+      }
+    } else if (row.kind === 'build') {
+      busy.value = row.specKey;
+      try {
+        openTab(ws, { ...blankTab(), config: await blankConfigFor(row.specKey) });
+        ws.showPalette = false;
       } finally {
         busy.value = null;
       }
@@ -335,6 +362,32 @@ export const CommandPalette = component$(() => {
                           {row.label}
                         </span>
                         <span class="ml-auto shrink-0 text-[11px] text-slate-500">{row.detail}</span>
+                      </button>
+                    </div>
+                  );
+                }
+                if (row.kind === 'build') {
+                  const icon = specIcon(row.specKey) ?? classCrest(row.classId);
+                  return (
+                    <div key={`b${row.specKey}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                      <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                        {icon ? (
+                          <img src={spellIconUrl(icon)} alt="" width={28} height={28} class="h-7 w-7 shrink-0 rounded-md" />
+                        ) : (
+                          <span class="h-7 w-7 shrink-0 rounded-md bg-slate-800" />
+                        )}
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate text-sm">
+                            <span class="text-slate-400">New </span>
+                            <span class="font-medium" style={{ color: CLASS_COLORS[row.classId] ?? '#e2e8f0' }}>
+                              {row.label}
+                            </span>
+                            <span class="text-slate-400"> build</span>
+                          </span>
+                          <span class="block truncate text-[11px] text-slate-500">
+                            {busy.value === row.specKey ? 'Opening…' : 'A new tab with its preset gear, talents and rotation'}
+                          </span>
+                        </span>
                       </button>
                     </div>
                   );
