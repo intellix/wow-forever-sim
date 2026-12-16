@@ -27,6 +27,7 @@ import {
 import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore';
 import { AppHeader } from '~/components/AppHeader';
 import { GearPanel } from '~/components/GearPanel';
+import { StartBlankDialog } from '~/components/StartBlankDialog';
 import { TalentPanel } from '~/components/TalentPanel';
 import { SimulationPanel } from '~/components/SimulationPanel';
 import { RotationBuilder } from '~/components/RotationBuilder';
@@ -61,6 +62,7 @@ export default component$(() => {
     sim: { ...IDLE_SIM },
     error: null,
     showImport: false,
+    showBlank: false,
     showPalette: false,
     restored: false,
   }));
@@ -213,7 +215,7 @@ export default component$(() => {
               Import character
             </button>
             <button
-              onClick$={() => openTab(ws, blankTab())}
+              onClick$={() => (ws.showBlank = true)}
               class="rounded-lg border border-slate-600 px-4 py-2 text-sm text-slate-200 hover:bg-slate-800"
             >
               Start blank
@@ -344,7 +346,17 @@ export default component$(() => {
           }}
           onStartBlank$={() => {
             ws.showImport = false;
-            openTab(ws, blankTab());
+            ws.showBlank = true;
+          }}
+        />
+      )}
+
+      {ws.showBlank && (
+        <StartBlankDialog
+          onClose$={() => (ws.showBlank = false)}
+          onPick$={config => {
+            ws.showBlank = false;
+            openTab(ws, { ...blankTab(), config });
           }}
         />
       )}

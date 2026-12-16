@@ -34,6 +34,8 @@ export interface WorkspaceState {
   sim: SimRunState;
   error: string | null;
   showImport: boolean;
+  /** The class picker a blank build starts from. */
+  showBlank: boolean;
   /** The command palette (⌘K): items, characters to import, actions. */
   showPalette: boolean;
   /** False until this browser's saved tabs are loaded (never on the server). */

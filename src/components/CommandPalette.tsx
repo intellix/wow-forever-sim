@@ -12,7 +12,7 @@ import { characterLink, linkMatches, parseCharacterLinks } from '~/lib/wowClient
 import { characterKey, knownCharacters, loadLastImport, loadRecent, rememberImport, rulesetLabel, type KnownCharacter } from '~/lib/characters';
 import { importCharacter } from '~/lib/importCharacter';
 import { copyShareLink } from '~/lib/localStore';
-import { ItemDbContext, WorkspaceContext, activeTabOf, blankTab, characterDisplayName, openTab, plain, tabFromImport, tabLabel } from '~/lib/workspace';
+import { ItemDbContext, WorkspaceContext, activeTabOf, characterDisplayName, openTab, plain, tabFromImport, tabLabel } from '~/lib/workspace';
 import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
 
@@ -184,8 +184,8 @@ export const CommandPalette = component$(() => {
       ws.showPalette = false;
       ws.showImport = true;
     } else if (row.id === 'blank') {
-      openTab(ws, blankTab());
       ws.showPalette = false;
+      ws.showBlank = true;
     }
   });
 
