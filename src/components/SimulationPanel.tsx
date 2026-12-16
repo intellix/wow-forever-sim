@@ -119,7 +119,9 @@ export const SimulationPanel = component$(() => {
     // result is still here: that result, and no new run in the timeline.
     const same = [...tab.runs].reverse().find(r => !r.pending && sameSetup(r.config, config));
     const kept = same && (tab.simResultRunId === same.id && tab.simResult ? plain(tab.simResult) : same.result);
-    if (same && kept && same.iterations >= ws.simOptions.iterations) {
+    // Only a whole result: one saved in this browser has no fight log (the
+    // timeline and combat log), which only a new run brings back.
+    if (same && kept?.log && same.iterations >= ws.simOptions.iterations) {
       tab.simResult = kept;
       tab.simResultRunId = same.id;
       tab.activeRunId = same.id;
