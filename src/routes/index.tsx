@@ -10,6 +10,7 @@ import {
   IDLE_SIM,
   ItemDbContext,
   NamesVersionContext,
+  HoverStatContext,
   WorkspaceContext,
   activeTabOf,
   blankTab,
@@ -83,6 +84,7 @@ export default component$(() => {
   useContextProvider(ItemDbContext, db);
   const namesVersion = useSignal(0);
   useContextProvider(NamesVersionContext, namesVersion);
+  useContextProvider(HoverStatContext, useSignal<string | null>(null));
   // eslint-disable-next-line qwik/no-use-visible-task -- start the download right away
   useVisibleTask$(
     async () => {

@@ -1,7 +1,7 @@
 import { Pending, component$, Fragment, useContext, useSignal, useTask$, useVisibleTask$, type QRL } from '@qwik.dev/core';
 import { SLOTS, SLOT_LABELS, CLASS_NAMES, type BuildConfig, type GearEntry } from '~/lib/types';
 import { displayStats, enchantsForSlot, isAbsentItem, enchantStatList, formatStats, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
-import { ItemDbContext } from '~/lib/workspace';
+import { HoverStatContext, ItemDbContext } from '~/lib/workspace';
 import { enchantWowheadUrl, wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { ItemIcon } from './ItemIcon';
@@ -146,8 +146,10 @@ const GearSlot = component$<{
   imported?: GearEntry | null;
   /** The imported item and enchant, in words, for the revert button. */
   importedLabel?: string;
+  /** While a stat is pointed at in the Simulation panel: how much of it this slot gives (0: none). */
+  highlight?: { stat: string; amount: number };
   onChange$: QRL<(next: GearEntry | null) => void>;
-}>(({ slotIndex, entry, item, enchant, classId, race, loading, imported, importedLabel, onChange$ }) => {
+}>(({ slotIndex, entry, item, enchant, classId, race, loading, imported, importedLabel, highlight, onChange$ }) => {
   const open = useSignal(false);
   const enchantOpen = useSignal(false);
 
@@ -156,7 +158,11 @@ const GearSlot = component$<{
   const change = slotChange(entry, imported);
 
   return (
-    <div class="group/slot relative flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-slate-800/60">
+    <div
+      class={`group/slot relative flex items-center gap-3 rounded-lg px-2 py-1.5 transition-[background-color,opacity,box-shadow] hover:bg-slate-800/60 ${
+        highlight ? (highlight.amount > 0 ? 'bg-amber-400/10 ring-1 ring-amber-400/50' : 'opacity-35') : ''
+      }`}
+    >
       {/* Changed from the import: an accent on the row's edge. */}
       {change && <span class="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-amber-400/80" aria-hidden="true" />}
       {/* Icon doubles as the Change button; pencil hint on hover. */}
@@ -250,6 +256,13 @@ const GearSlot = component$<{
         </div>
       </div>
 
+      {/* How much of the pointed-at stat this slot gives. */}
+      {highlight && highlight.amount > 0 && (
+        <span class="shrink-0 self-center rounded-sm bg-amber-400/15 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-amber-200" title={`${highlight.amount} ${highlight.stat} from this slot`}>
+          +{highlight.amount}
+        </span>
+      )}
+
       {/* Revert to the imported item and enchant: on hover (always, on a touch screen), beside Clear. */}
       {change && (
         <button
@@ -305,6 +318,7 @@ const GearSlot = component$<{
 
 export const GearPanel = component$<GearPanelProps>(({ config, imported, onChange$ }) => {
   const db = useContext(ItemDbContext);
+  const hoverStat = useContext(HoverStatContext);
   const className = CLASS_NAMES[config.classId] ?? '';
   // The imported entry per slot, when there's an import to compare with.
   const importedAt = (i: number): GearEntry | null | undefined => (imported ? (imported.gear[i] ?? null) : undefined);
@@ -352,6 +366,14 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
                   loading={!!entry && !item && !isAbsentItem(entry.id)}
                   imported={importedAt(i)}
                   importedLabel={describe(importedAt(i))}
+                  highlight={
+                    hoverStat.value
+                      ? {
+                          stat: hoverStat.value,
+                          amount: Math.round((item?.stats[hoverStat.value] ?? 0) + (enchant ? (enchantStatList(enchant)[hoverStat.value] ?? 0) : 0)),
+                        }
+                      : undefined
+                  }
                   onChange$={next => {
                     const nextGear = [...config.gear];
                     nextGear[i] = next;

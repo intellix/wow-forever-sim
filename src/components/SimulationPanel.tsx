@@ -6,7 +6,7 @@ import { simSettingsOf } from '~/lib/types';
 import { encounterKey, encounterLabel, formatFightLength, previousComparable, sameSetup } from '~/lib/runs';
 import { simulateBuild } from '~/lib/simEngine';
 import { describeChange } from '~/lib/describeChange';
-import { IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
+import { HoverStatContext, IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { readAutoSim, writeAutoSim } from '~/lib/collapsed';
 import { Sparkles } from './icons';
 
@@ -40,11 +40,15 @@ const TimeLeft = component$(() => {
 
 // Runs the official engine for the active tab, then records the run on the
 // build's timeline (creating the build on its first run).
+// A phone or tablet: a coarse pointer, and no hover to speak of.
+const touchScreen = () => matchMedia('(pointer: coarse)').matches;
+
 export const SimulationPanel = component$(() => {
   const ws = useContext(WorkspaceContext);
   const db = useContext(ItemDbContext);
   // "Nothing changed": shown on the tab it was for, until the next Simulate.
   const notice = useSignal<{ tabKey: string; text: string } | null>(null);
+  const hoverStat = useContext(HoverStatContext);
   // Auto: simulate after every change (remembered in this browser).
   const auto = useSignal(readAutoSim());
   // The setup last seen, so only an edit (not a tab switch) starts an auto run.
@@ -380,7 +384,24 @@ export const SimulationPanel = component$(() => {
           {/* At least four rows tall, as the loading skeleton is, so a spec with fewer stats doesn't move what's below. */}
           <div class="grid min-h-24 grid-cols-2 content-start gap-x-4 gap-y-1 text-xs">
             {rows.map(r => (
-              <div key={r.name} class="flex items-baseline justify-between gap-2 border-b border-slate-800 py-0.5">
+              // Pointing at a stat lights up the gear that gives it (a tap, on a touch screen).
+              <div
+                key={r.name}
+                // A mouse: while over the row. Leaving clears only this row's own highlight,
+                // so a late "leave" can't undo the next row's "enter".
+                onMouseEnter$={() => {
+                  if (!touchScreen()) hoverStat.value = r.name;
+                }}
+                onMouseLeave$={() => {
+                  if (!touchScreen() && hoverStat.value === r.name) hoverStat.value = null;
+                }}
+                // A touch screen (no hover, and taps fake one): a tap toggles it.
+                onClick$={() => {
+                  if (touchScreen()) hoverStat.value = hoverStat.value === r.name ? null : r.name;
+                }}
+                class={`-mx-1 flex cursor-default items-baseline justify-between gap-2 rounded-sm border-b border-slate-800 px-1 py-0.5 transition-colors ${hoverStat.value === r.name ? 'bg-amber-400/10' : ''}`}
+                title={`Highlight the gear that gives ${r.name}`}
+              >
                 <span class="truncate text-slate-400">{r.name}</span>
                 <span class="flex shrink-0 items-baseline gap-1.5 tabular-nums">
                   {r.delta !== 0 && (

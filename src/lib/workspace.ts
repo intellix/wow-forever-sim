@@ -65,6 +65,10 @@ export const ItemDbContext = createContextId<Signal<NoSerialize<ItemDb> | undefi
 // Bumped when spell names arrive from outside the item database, so names re-render.
 export const NamesVersionContext = createContextId<Signal<number>>('guild-forge.names-version');
 
+// The gear stat being pointed at in the Simulation panel ("Spell Damage"):
+// the gear slots that give it light up.
+export const HoverStatContext = createContextId<Signal<string | null>>('guild-forge.hover-stat');
+
 export const emptyConfig = (): BuildConfig => ({
   gear: Array(17).fill(null),
   talents: '',
