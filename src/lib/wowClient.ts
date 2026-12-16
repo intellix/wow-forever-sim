@@ -1,17 +1,14 @@
-// Character import from the WoW Forever Armory worker, fetched server-side
-// (the upstream only serves known origins, so browsers can't call it
-// directly), plus the preset gear/talent data the site ships, so guild
+// Character import from the WoW Forever Armory worker, through this site's
+// /api/armory (the upstream only serves known origins, so browsers can't
+// call it directly), plus the preset gear/talent data the site ships, so guild
 // members can layer presets onto their own characters.
 
-import { server$ } from '@qwik.dev/router';
 import type { ArmoryCharacter, BuildConfig, GearEntry, Region, RulesetKey } from './types';
 import { REGIONS, RULESETS, SLOTS } from './types';
 import { loadSpecPresets, specOf } from './specs';
-import { cached } from '~/server/cache';
 
-const ARMORY_UPSTREAM = 'https://wowsims-armory.wowsimulators.workers.dev';
 // Names like Hylobatidea-Monkey: letters, apostrophes, hyphens.
-const SAFE_NAME = /^[\p{L}'-]+$/u;
+export const SAFE_NAME = /^[\p{L}'-]+$/u;
 
 export interface ArmoryLookup {
   region: Region;
@@ -118,30 +115,12 @@ export interface ImportResult {
   missingEnchants: number[];
 }
 
-// Runs on the server: validates the lookup and forwards only this one
-// request shape to the upstream Armory worker.
-const armoryLookup = server$(async (region: string, name: string): Promise<{ status: number; body: unknown }> => {
-  if (!(REGIONS as readonly string[]).includes(region)) return { status: 400, body: { error: 'Invalid region' } };
-  if (!SAFE_NAME.test(name) || name.length > 32) return { status: 400, body: { error: 'Invalid character name' } };
-  // Cached for 5 minutes, so reloading a character link (or a guild all
-  // opening it) asks the Armory once. Its own failures aren't kept.
-  try {
-    return await cached(`armory:${region}:${name.toLowerCase()}`, 300, async () => {
-      const upstream = await fetch(`${ARMORY_UPSTREAM}/character/${region}/${encodeURIComponent(name)}`, {
-        headers: { Accept: 'application/json' },
-      });
-      if (upstream.status >= 500 || upstream.status === 429) throw new Error(`Armory HTTP ${upstream.status}`);
-      return { status: upstream.status, body: await upstream.json().catch(() => null) };
-    });
-  } catch {
-    return { status: 502, body: { error: 'Armory lookup failed' } };
-  }
-});
-
 export async function fetchArmoryCharacter(lookup: ArmoryLookup): Promise<ArmoryCharacter> {
   let response: { status: number; body: unknown };
   try {
-    response = await armoryLookup(lookup.region, lookup.name);
+    // Lowercase, so every spelling of a name shares one cached answer.
+    const res = await fetch(`/api/armory/${lookup.region}/${encodeURIComponent(lookup.name.toLowerCase())}`);
+    response = { status: res.status, body: await res.json().catch(() => null) };
   } catch {
     throw new Error(`Could not reach the Armory service. Check your connection and try again.`);
   }
