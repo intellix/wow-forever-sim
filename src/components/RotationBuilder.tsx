@@ -41,6 +41,7 @@ import { describeCondition, describeConditionList, describePrepullTiming, phrase
 import type { SimResult } from '~/lib/simEngine';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, RotateCcw, Route, Trash2, X } from './icons';
 import { readCollapsed, writeCollapsed } from '~/lib/collapsed';
+import { useConfirm } from './ConfirmDialog';
 
 interface Props {
   config: BuildConfig;
@@ -717,6 +718,7 @@ const InsertPoint = ({ index, onInsert$ }: { index: number; onInsert$: QRL<(at: 
 
 export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$, result }) => {
   const showPrepull = useSignal(false);
+  const confirm = useConfirm();
   // Collapsed (a Rogue's rules are long): remembered in this browser.
   const collapsed = useSignal(readCollapsed('rotation'));
   const db = useContext(ItemDbContext);
@@ -842,13 +844,13 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
             activeKey={none ? NONE_KEY : currentKey}
             none="Pick a preset"
             suffix=" preset"
-            onPick$={key => {
+            onPick$={async key => {
               if (key === NONE_KEY) {
-                if (hasRules && !confirm('Remove all your rules?')) return;
+                if (hasRules && !(await confirm({ title: 'Remove all your rules?', message: 'The rotation starts empty, so nothing is cast until you add rules.', confirmLabel: 'Remove rules', danger: true }))) return;
                 onChange$(NO_ROTATION);
                 return;
               }
-              if (hasRules && !confirm(`Replace your rules with the ${key} preset?`)) return;
+              if (hasRules && !(await confirm({ title: `Use the ${key} preset?`, message: 'It replaces the rules you made.', confirmLabel: 'Replace rules', danger: true }))) return;
               onPreset$(key);
             }}
           />

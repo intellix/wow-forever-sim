@@ -137,6 +137,10 @@ export const GuildPage = component$<{ roster: GuildRoster }>(({ roster }) => {
     .sort((a, b) => (sort.value === 'dps' ? (state.results[b.slug]?.dps ?? -1) - (state.results[a.slug]?.dps ?? -1) : 0));
   const maxCount = roster.members.filter(m => m.level >= MAX_LEVEL).length;
   const best = Math.max(0, ...shown.map(m => state.results[m.slug]?.dps ?? 0));
+  // BEST: the guild's highest DPS so far (filters aside), once there's
+  // someone to beat.
+  const simulated = Object.values(state.results).filter(r => r.status === 'done' && r.dps);
+  const topDps = simulated.length >= 2 ? Math.max(...simulated.map(r => r.dps!)) : null;
   const todo = shown.filter(m => {
     const r = state.results[m.slug];
     return m.level >= MAX_LEVEL && (!r || r.status === 'error');
@@ -259,8 +263,18 @@ export const GuildPage = component$<{ roster: GuildRoster }>(({ roster }) => {
                     <span class="h-9 w-9 shrink-0 rounded-md bg-slate-800" />
                   )}
                   <span class="min-w-0">
-                    <span class="block truncate font-medium hover:underline" style={{ color }}>
-                      {m.name}
+                    <span class="flex min-w-0 items-center gap-2">
+                      <span class="truncate font-medium hover:underline" style={{ color }}>
+                        {m.name}
+                      </span>
+                      {topDps !== null && r?.status === 'done' && r.dps === topDps && (
+                        <span
+                          class="shrink-0 rounded-sm border border-amber-400/60 bg-amber-400/10 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-amber-300"
+                          title="The guild's highest DPS so far"
+                        >
+                          Best
+                        </span>
+                      )}
                     </span>
                     <span class="flex items-center gap-1.5 text-xs text-slate-500">
                       <span>Level {m.level}</span>

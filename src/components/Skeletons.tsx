@@ -83,22 +83,31 @@ export const RotationSkeleton = () => (
   </div>
 );
 
-const Card = ({ children }: { children: any }) => <section class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">{children}</section>;
+// A card of the page skeleton: as tall as that section was last time (its
+// --sk-<name> variable, from src/lib/layoutMemory.ts), else its own content.
+const Card = ({ name, children }: { name: string; children: any }) => (
+  <section class="overflow-hidden rounded-xl border border-slate-800 bg-slate-800/40 p-5" style={{ height: `var(--sk-${name}, auto)` }}>
+    {children}
+  </section>
+);
 
 /** The whole planner's shape, while this browser's tabs are restored. */
 export const PageSkeleton = () => (
   <main class="mx-auto grid min-h-screen max-w-7xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]" aria-busy="true" aria-label="Loading your characters">
     <div class="space-y-6">
-      <Card>
+      <Card name="gear">
         <GearSkeleton />
       </Card>
-      <Card>
+      <Card name="talents">
         <TalentsSkeleton />
+      </Card>
+      <Card name="rotation">
+        <RotationSkeleton />
       </Card>
     </div>
     {/* The right column: Simulation, Settings and the timeline, each shaped like the real card. */}
     <div class="space-y-6">
-      <Card>
+      <Card name="simulation">
         <Head control={false} />
         {/* Iterations and fight length, Simulate, Auto run. */}
         <div class="grid grid-cols-2 gap-3">
@@ -114,37 +123,27 @@ export const PageSkeleton = () => (
           <Bar class="h-3 w-16" />
           <Bar class="h-5 w-9 rounded-full" />
         </div>
-        {/* Gear stats. */}
-        <Bar class="mt-5 h-2.5 w-20" />
-        <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-2">
+        {/* Gear stats: a header line, then four rows (the real list's least height). */}
+        <Bar class="mb-1 mt-4 h-[15px] w-20" />
+        <div class="grid grid-cols-2 gap-x-4 gap-y-1">
           {Array.from({ length: 8 }, (_, i) => (
-            <Bar key={i} class="h-3" />
+            <Bar key={i} class="h-[21px]" />
           ))}
         </div>
       </Card>
-      <Card>
-        <Head control={false} />
-        {/* Character and Encounter open, the other groups closed. */}
-        {[3, 2].map((fields, g) => (
-          <div key={g} class="mb-2 rounded-lg border border-slate-700/50 p-3">
-            <Bar class="mb-3 h-3 w-24" />
-            <div class="grid grid-cols-2 gap-3">
-              {Array.from({ length: fields }, (_, i) => (
-                <div key={i} class={`space-y-1.5 ${fields === 3 && i === 0 ? 'col-span-2' : ''}`}>
-                  <Bar class="h-3 w-16" />
-                  <Bar class="h-8 rounded-lg" />
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-        {Array.from({ length: 5 }, (_, i) => (
-          <Bar key={i} class="mb-2 h-9 rounded-lg" />
-        ))}
+      {/* Settings, collapsed to its title line (its default). */}
+      <Card name="settings">
+        <Bar class="h-[22px] w-48" />
       </Card>
-      <Card>
+      <Card name="timeline">
         <Head control={false} />
         <Bar class="h-30 rounded-lg" />
+      </Card>
+    </div>
+    {/* Fight results, across both columns: only when there were some last time. */}
+    <div class="lg:col-span-2" style={{ display: 'var(--sk-results-display, none)' }}>
+      <Card name="results">
+        <Head control={false} />
       </Card>
     </div>
   </main>

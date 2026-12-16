@@ -26,9 +26,8 @@ interface ProfileRoster {
 
 /** The guild, or null when Blizzard has none by that name. Throws when Blizzard can't be reached. */
 export function loadGuild(env: { get(key: string): string | undefined }, region: string, slug: string): Promise<GuildRoster | null> {
-  // TEMPORARY: also the secrets' first spelling (BLIZARD_…), until they're renamed.
-  const clientId = env.get('BLIZZARD_CLIENT_ID') ?? env.get('BLIZARD_CLIENT_ID');
-  const clientSecret = env.get('BLIZZARD_CLIENT_SECRET') ?? env.get('BLIZARD_CLIENT_SECRET');
+  const clientId = env.get('BLIZZARD_CLIENT_ID');
+  const clientSecret = env.get('BLIZZARD_CLIENT_SECRET');
   if (!clientId || !clientSecret) throw new Error('Guild lookups are not set up on this server');
   return cached(`guild:${region}:${slug}`, TTL, async () => {
     const doc = await fetchForever<ProfileRoster>({ clientId, clientSecret }, region, `/data/wow/guild/${encodeURIComponent(slug)}/roster`);

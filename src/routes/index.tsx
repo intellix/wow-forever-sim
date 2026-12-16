@@ -26,10 +26,13 @@ import {
 } from '~/lib/workspace';
 import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore';
 import { restoreScroll } from '~/lib/scrollAnchor';
+import { rememberLayout } from '~/lib/layoutMemory';
 import { AppHeader } from '~/components/AppHeader';
 import { GearPanel } from '~/components/GearPanel';
 import { StartBlankDialog } from '~/components/StartBlankDialog';
 import { ClassPicker } from '~/components/ClassPicker';
+import { ConfirmDialog, useConfirmProvider } from '~/components/ConfirmDialog';
+import { GuildLookup } from '~/components/GuildLookup';
 import Logo from '~/media/logo.png?jsx';
 import { SiteFooter } from '~/components/SiteFooter';
 import { TalentPanel } from '~/components/TalentPanel';
@@ -71,6 +74,8 @@ export default component$(() => {
     restored: false,
   }));
   useContextProvider(WorkspaceContext, ws);
+  // The app's confirmation dialog, for any part of the page to ask through.
+  useConfirmProvider();
 
   // The item database loads in the browser as soon as the page is
   // interactive (its core; items as they're needed) and is never serialized.
@@ -193,6 +198,22 @@ export default component$(() => {
     shownKey.value = key;
   });
 
+  // The loading skeleton takes the shape of the page as last seen: the
+  // sections' heights, noted once the page has settled and as it's left.
+  // eslint-disable-next-line qwik/no-use-visible-task -- measures the page in the browser
+  useVisibleTask$(({ track, cleanup }) => {
+    if (!track(() => ws.restored)) return;
+    const timer = setTimeout(rememberLayout, 3000);
+    const onHide = () => document.visibilityState === 'hidden' && rememberLayout();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', rememberLayout);
+    cleanup(() => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', rememberLayout);
+    });
+  });
+
   // ⌘K / Ctrl+K opens the command palette. The browser's own use of the
   // shortcut is stopped synchronously; opening runs as a normal handler.
   useOnDocument(
@@ -219,7 +240,7 @@ export default component$(() => {
         <PageSkeleton />
       ) : !activeTab ? (
         /* Nothing open yet: what this is, then import or start from a class. */
-        <div class="mx-auto max-w-5xl px-4 py-5 sm:py-6">
+        <div class="mx-auto max-w-5xl px-4 py-5 motion-safe:animate-fade-in sm:py-6">
           {/* Stacked on a phone; side by side on a wide screen, to leave room for all the classes. */}
           <div class="text-center lg:flex lg:items-center lg:justify-center lg:gap-8 lg:text-left">
             <Logo
@@ -236,20 +257,24 @@ export default component$(() => {
               rotation, and see what each change does to your DPS, simulated with wowsims' official engine. Each character gets its
               own tab.
             </p>
-            <button
-              onClick$={() => (ws.showImport = true)}
-              class="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-500"
-            >
-              <Download class="h-4 w-4" />
-              Import your character
-            </button>
+            {/* Your character, or your guild's. */}
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+              <button
+                onClick$={() => (ws.showImport = true)}
+                class="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-sky-500"
+              >
+                <Download class="h-4 w-4" />
+                Import your character
+              </button>
+              <GuildLookup />
+            </div>
             </div>
           </div>
           <h2 class="mb-2.5 mt-5 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
           <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(), config })} />
         </div>
       ) : (
-        <main class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <main class="mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Left column: build editing */}
           <div class="space-y-6">
             <section data-scroll-anchor="gear" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
@@ -371,6 +396,8 @@ export default component$(() => {
       )}
 
       {ws.showPalette && <CommandPalette />}
+
+      <ConfirmDialog />
 
       {ws.showImport && (
         <ImportDialog

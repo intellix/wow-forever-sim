@@ -13,6 +13,7 @@ import {
 } from "~/lib/workspace";
 import { Check, Download, Link, Search, X } from "./icons";
 import { Brand } from "./Brand";
+import { useConfirm } from "./ConfirmDialog";
 
 // Brand, search and Share on top; the open-character tabs on their own row
 // below. Sticky: both stay in view as the page scrolls.
@@ -20,6 +21,7 @@ export const AppHeader = component$(() => {
   const ws = useContext(WorkspaceContext);
   const activeTab = activeTabOf(ws);
   const copied = useSignal(false);
+  const confirm = useConfirm();
 
   return (
     <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm">
@@ -74,19 +76,13 @@ export const AppHeader = component$(() => {
           class="mx-auto flex min-h-11 max-w-7xl flex-wrap items-center gap-1.5 px-4 py-2"
           aria-label="Open characters"
         >
-          {/* Until this browser's tabs are restored: placeholder pills. */}
-          {!ws.restored &&
-            [7, 9, 6].map((w, i) => (
-              <span
-                key={i}
-                class="h-7 animate-pulse rounded-full bg-slate-800/80"
-                style={{ width: `${w}rem` }}
-              />
-            ))}
+          {/* Until this browser's tabs are restored: one placeholder pill, so
+              the row only grows as they arrive, never shrinks. */}
+          {!ws.restored && <span class="h-7 w-36 animate-pulse rounded-full bg-slate-800/80" />}
           {ws.tabs.map((t) => (
             <span
               key={t.key}
-              class={`group/tab flex max-w-60 shrink-0 items-center rounded-full border text-xs transition-colors ${
+              class={`group/tab flex max-w-60 shrink-0 items-center rounded-full border text-xs transition-colors motion-safe:animate-fade-in ${
                 t.key === ws.activeKey
                   ? "border-amber-400/60 bg-amber-400/10 text-amber-200"
                   : "border-slate-700 bg-slate-800/60 text-slate-300 hover:bg-slate-800"
@@ -122,13 +118,16 @@ export const AppHeader = component$(() => {
                 )}
               </button>
               <button
-                onClick$={() => {
+                onClick$={async () => {
                   const runs = t.runs.filter((r) => !r.pending).length;
                   if (
                     runs &&
-                    !confirm(
-                      `Close ${tabLabel(t)}? Its timeline (${runs} run${runs === 1 ? "" : "s"}) is only kept in this browser and goes with it.`,
-                    )
+                    !(await confirm({
+                      title: `Close ${tabLabel(t)}?`,
+                      message: `Its timeline (${runs} simulation run${runs === 1 ? "" : "s"}) is only kept in this browser, and goes with the tab. A share link keeps the build itself.`,
+                      confirmLabel: "Close tab",
+                      danger: true,
+                    }))
                   )
                     return;
                   closeTab(ws, t.key);

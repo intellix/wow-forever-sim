@@ -12,6 +12,14 @@
 
 @theme {
   --font-wordmark: 'Cinzel', ui-serif, Georgia, serif;
+
+  /* Real content taking over from a loading skeleton: a quick fade in. */
+  --animate-fade-in: fade-in 0.15s ease-out;
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 @layer base {

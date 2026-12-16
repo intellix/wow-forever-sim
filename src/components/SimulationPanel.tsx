@@ -223,7 +223,13 @@ export const SimulationPanel = component$(() => {
   });
 
   return (
-    <section data-scroll-anchor="simulation" class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5">
+    <section
+      data-scroll-anchor="simulation"
+      class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5"
+      // While its gear stats wait for the item database, as tall as it was last
+      // time (src/lib/layoutMemory.ts), so the rows arriving move nothing below.
+      style={itemDb ? undefined : { minHeight: 'var(--sk-simulation)' }}
+    >
       <div class="mb-3 flex items-center gap-2">
         <Sparkles class="h-4 w-4 text-amber-400" />
         <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Simulation</h3>
@@ -371,7 +377,8 @@ export const SimulationPanel = component$(() => {
             <span>Gear stats</span>
             {gearWas && <span class="normal-case tracking-normal">change vs imported</span>}
           </div>
-          <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
+          {/* At least four rows tall, as the loading skeleton is, so a spec with fewer stats doesn't move what's below. */}
+          <div class="grid min-h-24 grid-cols-2 content-start gap-x-4 gap-y-1 text-xs">
             {rows.map(r => (
               <div key={r.name} class="flex items-baseline justify-between gap-2 border-b border-slate-800 py-0.5">
                 <span class="truncate text-slate-400">{r.name}</span>

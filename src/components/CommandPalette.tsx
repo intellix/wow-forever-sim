@@ -18,6 +18,7 @@ import { ItemIcon } from './ItemIcon';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { beforeSwitch } from '~/lib/scrollAnchor';
+import { guildPath } from '~/lib/guild';
 
 /** The slot an item goes in by default: an empty one, else the one holding the lower item level. */
 function defaultSlot(slots: number[], gear: Array<GearEntry | null>, ilvlOf: (id: number) => number): number {
@@ -42,19 +43,24 @@ function characterInQuery(q: string) {
   return link && link.name.split('-').every(part => part.length >= 2) ? link : null;
 }
 
-type ActionId = 'share' | 'import' | 'blank';
+type ActionId = 'share' | 'import' | 'blank' | 'guild';
 const ACTIONS: Array<{ id: ActionId; label: string; words: string }> = [
   { id: 'share', label: 'Share this build', words: 'share link copy url' },
   { id: 'import', label: 'Import a character…', words: 'import character armory add new tab' },
+  { id: 'guild', label: 'Look up a guild…', words: 'guild roster members raid team' },
   { id: 'blank', label: 'Start a blank build', words: 'blank new empty build start' },
 ];
+
+// "guild invictus reborn" (or "g: …"): a guild to look up.
+const guildInQuery = (q: string) => /^(?:guild|g:)\s+(.{2,40})$/i.exec(q)?.[1].trim();
 
 // One selectable line of the list.
 type Row =
   | { kind: 'import'; name: string; region: Region; ruleset: RulesetKey; classId?: number; detail?: string }
   | { kind: 'tab'; key: string; label: string; detail: string; classId: number }
   | { kind: 'item'; item: WowItem }
-  | { kind: 'action'; id: ActionId; label: string };
+  | { kind: 'action'; id: ActionId; label: string }
+  | { kind: 'guild'; name: string; region: Region };
 
 export const CommandPalette = component$(() => {
   const ws = useContext(WorkspaceContext);
@@ -122,7 +128,11 @@ export const CommandPalette = component$(() => {
     if (tabOf(c) || characterRows.some(r => r.kind === 'import' && characterKey(r) === characterKey(c))) continue;
     characterRows.push({ kind: 'import', name: c.name, region: c.region, ruleset: c.ruleset, classId: c.classId, detail: c.detail ?? c.group });
   }
-  const itemRows: Row[] = items.value.map(item => ({ kind: 'item', item }));
+  // A guild asked for by name: its page, in the region of the open character
+  // (else the last import's).
+  const guildName = guildInQuery(q);
+  const guildRows: Row[] = guildName ? [{ kind: 'guild', name: guildName, region: (tab?.region as Region) ?? last.value.region ?? 'eu' }] : [];
+  const itemRows: Row[] = guildName ? [] : items.value.map(item => ({ kind: 'item', item }));
   const actionRows: Row[] = ACTIONS.filter(a => (a.id !== 'share' || tab) && (!q || `${a.label} ${a.words}`.toLowerCase().includes(words))).map(a => ({
     kind: 'action',
     id: a.id,
@@ -138,6 +148,7 @@ export const CommandPalette = component$(() => {
   const characters = { title: 'Characters', rows: characterRows };
   const itemSection = { title: 'Items', rows: itemRows };
   const actions = { title: 'Actions', rows: actionRows };
+  if (guildRows.length) sections.push({ title: 'Guilds', rows: guildRows });
   sections.push(...(actionFirst ? [actions] : []), ...(charactersFirst ? [characters, itemSection] : [itemSection, characters]), ...(actionFirst ? [] : [actions]));
   const visible = sections.filter(s => s.rows.length);
   const rows = visible.flatMap(s => s.rows);
@@ -182,11 +193,17 @@ export const CommandPalette = component$(() => {
       } finally {
         busy.value = null;
       }
+    } else if (row.kind === 'guild') {
+      window.location.href = guildPath(row.region, row.name.toLowerCase().replace(/\s+/g, '-'));
     } else if (row.id === 'share') {
       if (current && (await copyShareLink(current)) === 'copied') note.value = 'Link copied — anyone who opens it gets this build.';
     } else if (row.id === 'import') {
       ws.showPalette = false;
       ws.showImport = true;
+    } else if (row.id === 'guild') {
+      // Type the guild's name after it.
+      query.value = 'guild ';
+      active.value = 0;
     } else if (row.id === 'blank') {
       ws.showPalette = false;
       ws.showBlank = true;
@@ -304,6 +321,17 @@ export const CommandPalette = component$(() => {
                           {row.label}
                         </span>
                         <span class="ml-auto shrink-0 text-[11px] text-slate-500">{row.detail}</span>
+                      </button>
+                    </div>
+                  );
+                }
+                if (row.kind === 'guild') {
+                  return (
+                    <div key={`g${row.name}`} class={rowClass(i)} onMouseEnter$={() => (active.value = i)}>
+                      <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-baseline gap-2 text-left">
+                        <span class="shrink-0 text-xs text-slate-500">View guild</span>
+                        <span class="truncate text-sm font-medium text-slate-100">{row.name}</span>
+                        <span class="ml-auto shrink-0 text-[11px] text-slate-500">{row.region.toUpperCase()} · members and their DPS</span>
                       </button>
                     </div>
                   );

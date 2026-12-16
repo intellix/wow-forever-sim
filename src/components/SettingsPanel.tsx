@@ -322,8 +322,9 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, cha
   const melee = spec?.role === 'melee' || spec?.role === 'tank';
   const showOffHand = melee || !!settings.ohImbueId || !!settings.ohWeaponImbueId;
   const showDefensive = spec?.role === 'tank' || !!settings.defensivePotId;
-  // Collapsed (once it's set up, it rarely changes): remembered in this browser.
-  const collapsed = useSignal(readCollapsed('settings'));
+  // Collapsed at first (once set up, it rarely changes, and the page's loading
+  // skeleton matches it); opening it is remembered in this browser.
+  const collapsed = useSignal(readCollapsed('settings', true));
   const resourcePotLabel = spec?.classId === 1 || spec?.key === 'SpecFeralBearDruid' ? 'Rage potion' : spec?.key === 'SpecRogue' ? 'Resource potion' : 'Mana potion';
 
   return (

@@ -22,6 +22,7 @@ import { TalentPresetSelect } from './PresetBar';
 import { PresetSkeleton, TalentsSkeleton } from './Skeletons';
 import { wowheadUrl } from '~/lib/wowhead';
 import { ExternalLink } from './icons';
+import { useConfirm } from './ConfirmDialog';
 
 interface TalentPanelProps {
   config: BuildConfig;
@@ -331,6 +332,7 @@ const TreePane = component$<{
 });
 
 export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onChange$, onSpec$, onClass$ }) => {
+  const confirm = useConfirm();
   // Fetched on the server during SSR, then cached per class.
   const trees = useComputed$(async ({ track }) => {
     const classId = track(() => config.classId);
@@ -386,12 +388,16 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
               Spec
               <select
                 title="The spec to simulate as: it sets the defaults for consumables, buffs and the rotation"
-                onChange$={(_, el) => {
-                  if (!rotationIsEmpty(normalizeRotation(config.rotation)) && !confirm('Switching spec loads its rotation preset in place of your rules. Continue?')) {
+                onChange$={async (_, el) => {
+                  const next = el.value;
+                  if (
+                    !rotationIsEmpty(normalizeRotation(config.rotation)) &&
+                    !(await confirm({ title: 'Switch spec?', message: "The new spec's rotation preset replaces the rules you made.", confirmLabel: 'Switch spec', danger: true }))
+                  ) {
                     el.value = spec?.key ?? '';
                     return;
                   }
-                  onSpec$(el.value);
+                  onSpec$(next);
                 }}
                 class="rounded-lg border border-slate-600 bg-slate-800 py-1.5 pl-3 pr-8 text-xs text-slate-100 outline-hidden focus:border-sky-500"
               >
