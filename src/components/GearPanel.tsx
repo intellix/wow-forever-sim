@@ -9,6 +9,7 @@ import { ItemTooltip } from './ItemTooltip';
 import { ItemPicker } from './ItemPicker';
 import { RotateCcw } from './icons';
 import { GearPresetSelect } from './PresetBar';
+import { specOf } from '~/lib/specs';
 import { Bar, PresetSkeleton, TextBar } from './SkeletonParts';
 
 interface GearPanelProps {
@@ -150,6 +151,8 @@ const GearSlot = component$<{
   item: WowItem | null;
   enchant: WowEnchant | null;
   classId: number;
+  /** The spec (SpecKey), for its stat weights in the item list. */
+  spec?: string;
   race: string;
   loading: boolean;
   /** What this slot held when imported; undefined for a build with no import. */
@@ -159,7 +162,7 @@ const GearSlot = component$<{
   /** While a stat is pointed at in the Simulation panel: how much of it this slot gives (0: none). */
   highlight?: { stat: string; amount: number };
   onChange$: QRL<(next: GearEntry | null) => void>;
-}>(({ slotIndex, entry, item, enchant, classId, race, loading, imported, importedLabel, highlight, onChange$ }) => {
+}>(({ slotIndex, entry, item, enchant, classId, spec, race, loading, imported, importedLabel, highlight, onChange$ }) => {
   const open = useSignal(false);
   const enchantOpen = useSignal(false);
 
@@ -301,6 +304,7 @@ const GearSlot = component$<{
         <ItemPicker
           slotIndex={slotIndex}
           classId={classId}
+          spec={spec}
           race={race}
           label={label}
           onPick$={r => {
@@ -373,6 +377,7 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
                   item={item}
                   enchant={enchant}
                   classId={config.classId}
+                  spec={specOf(config)?.key}
                   race={config.race}
                   loading={!!entry && !item && !isAbsentItem(entry.id)}
                   imported={importedAt(i)}

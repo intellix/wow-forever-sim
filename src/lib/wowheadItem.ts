@@ -214,6 +214,9 @@ export function wowheadItem(xml: string): { item: WowItem; sim: RawItem } | null
     stats,
     ...(sim.reqLvl ? { reqLvl: sim.reqLvl } : {}),
     ...(sim.handType ? { handType: sim.handType } : {}),
+    ...(sim.weaponType ? { weaponType: sim.weaponType } : {}),
+    ...(sim.rangedWeaponType ? { rangedWeaponType: sim.rangedWeaponType } : {}),
+    ...(tier.weaponDamageMax && sim.weaponSpeed ? { dps: Math.round((((tier.weaponDamageMin ?? 0) + tier.weaponDamageMax) / 2 / sim.weaponSpeed) * 10) / 10 } : {}),
     sources,
   };
   return { item, sim };

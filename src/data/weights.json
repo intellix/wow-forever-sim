@@ -1,0 +1,434 @@
+{
+ "version": "v1.0.82",
+ "specs": {
+  "SpecDpsWarrior": [
+   {
+    "name": "Pre-BiS - Fury",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.7,
+     "Attack Power": 1,
+     "Armor Penetration": 0.39,
+     "Hit Rating": 1.69,
+     "Haste Rating": 1.76,
+     "Crit Rating": 2.26,
+     "Expertise Rating": 2.35
+    },
+    "mainHandDps": 12.59,
+    "offHandDps": 2.66
+   },
+   {
+    "name": "Pre-BiS - Arms",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.76,
+     "Attack Power": 1,
+     "Armor Penetration": 0.46,
+     "Hit Rating": 5.03,
+     "Haste Rating": 1.29,
+     "Crit Rating": 2.32,
+     "Expertise Rating": 1.57
+    },
+    "mainHandDps": 16.71,
+    "offHandDps": 0
+   },
+   {
+    "name": "Pre-BiS - Fury 2H",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.94,
+     "Attack Power": 1,
+     "Armor Penetration": 0.46,
+     "Hit Rating": 5.17,
+     "Haste Rating": 2.06,
+     "Crit Rating": 2.55,
+     "Expertise Rating": 2.26
+    },
+    "mainHandDps": 13.89,
+    "offHandDps": 0
+   },
+   {
+    "name": "BiS - Fury",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.69,
+     "Attack Power": 1,
+     "Armor Penetration": 0.45,
+     "Hit Rating": 2.14,
+     "Haste Rating": 2.01,
+     "Crit Rating": 2.21,
+     "Expertise Rating": 2.29
+    },
+    "mainHandDps": 10.42,
+    "offHandDps": 4.13
+   },
+   {
+    "name": "BiS - Fury 2H",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.87,
+     "Attack Power": 1,
+     "Armor Penetration": 0.47,
+     "Hit Rating": 0.13,
+     "Haste Rating": 2.09,
+     "Crit Rating": 2.51,
+     "Expertise Rating": 1.65
+    },
+    "mainHandDps": 14.05,
+    "offHandDps": 0
+   },
+   {
+    "name": "BiS - Arms",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.85,
+     "Attack Power": 1,
+     "Armor Penetration": 0.5,
+     "Hit Rating": 0.09,
+     "Haste Rating": 1.36,
+     "Crit Rating": 2.38,
+     "Expertise Rating": 1.64
+    },
+    "mainHandDps": 17.27,
+    "offHandDps": 0
+   }
+  ],
+  "SpecProtectionWarrior": [
+   {
+    "name": "Pre-BiS - Offensive",
+    "stats": {
+     "Stamina": 1.15,
+     "Strength": 0.62,
+     "Agility": 0.6,
+     "Attack Power": 0.27,
+     "Hit Rating": 0.07,
+     "Crit Rating": 0.44,
+     "Haste Rating": 0.27,
+     "Expertise Rating": 3.55,
+     "Armor Penetration": 0.11,
+     "Defense Rating": 0.54,
+     "Block Rating": 0,
+     "Block Value": 0.78,
+     "Dodge Rating": 0.11,
+     "Parry Rating": 0.17,
+     "Armor": 0.09,
+     "Bonus Armor": 0.09
+    },
+    "mainHandDps": 1.41
+   },
+   {
+    "name": "Pre-BiS - Balanced",
+    "stats": {
+     "Stamina": 1.15,
+     "Strength": 0.63,
+     "Agility": 0.58,
+     "Attack Power": 0.27,
+     "Hit Rating": 0.04,
+     "Crit Rating": 0.43,
+     "Haste Rating": 0.26,
+     "Expertise Rating": 2.06,
+     "Armor Penetration": 0.11,
+     "Defense Rating": 0.41,
+     "Block Rating": 0,
+     "Block Value": 0.8,
+     "Dodge Rating": 0.11,
+     "Parry Rating": 0.13,
+     "Armor": 0.07,
+     "Bonus Armor": 0.07
+    },
+    "mainHandDps": 1.38
+   }
+  ],
+  "SpecRetributionPaladin": [
+   {
+    "name": "Holy Shock",
+    "stats": {
+     "Strength": 2.4,
+     "Agility": 1.91,
+     "Intellect": 1.77,
+     "Spell Damage": 2.47,
+     "Holy Damage": 2.06,
+     "Spell Piercing": 0.84,
+     "Attack Power": 1,
+     "Hit Rating": 7.23,
+     "Crit Rating": 3,
+     "Haste Rating": 2.73,
+     "Armor Penetration": 0.22,
+     "Expertise Rating": 4.81,
+     "MP5": 0.01
+    },
+    "mainHandDps": 14.02
+   },
+   {
+    "name": "Unsealed Wrath",
+    "stats": {
+     "Strength": 2.4,
+     "Agility": 1.91,
+     "Intellect": 1.48,
+     "Spell Damage": 1.95,
+     "Holy Damage": 1.59,
+     "Spell Piercing": 0.66,
+     "Attack Power": 1,
+     "Hit Rating": 7.76,
+     "Crit Rating": 2.74,
+     "Haste Rating": 3.53,
+     "Armor Penetration": 0.23,
+     "Expertise Rating": 5.45,
+     "MP5": 0.01
+    },
+    "mainHandDps": 14.14
+   }
+  ],
+  "SpecHunter": [
+   {
+    "name": "Weave",
+    "stats": {
+     "Agility": 1,
+     "Strength": 0.22,
+     "Intellect": 0.44,
+     "Spirit": 0.03,
+     "Attack Power": 0.2,
+     "Ranged Attack Power": 0.19,
+     "Armor Penetration": 0.14,
+     "Hit Rating": 1.43,
+     "Crit Rating": 0.83,
+     "Haste Rating": 0.52,
+     "Expertise Rating": 0.64,
+     "MP5": 0.1
+    },
+    "mainHandDps": 2.93,
+    "rangedDps": 1.63
+   },
+   {
+    "name": "Turret",
+    "stats": {
+     "Agility": 1,
+     "Intellect": 0.81,
+     "Spirit": 0.21,
+     "Ranged Attack Power": 0.34,
+     "Armor Penetration": 0.12,
+     "Hit Rating": 1.32,
+     "Crit Rating": 0.87,
+     "Haste Rating": 0.71,
+     "MP5": 0.66
+    },
+    "rangedDps": 3.29
+   },
+   {
+    "name": "Melee",
+    "stats": {
+     "Agility": 1,
+     "Strength": 0.38,
+     "Intellect": 0.69,
+     "Attack Power": 0.34,
+     "Ranged Attack Power": 0.14,
+     "Armor Penetration": 0.15,
+     "Hit Rating": 2.32,
+     "Crit Rating": 1.13,
+     "Haste Rating": 0.83,
+     "Expertise Rating": 1.84,
+     "MP5": 0.22
+    },
+    "mainHandDps": 4.5,
+    "offHandDps": 1.08,
+    "rangedDps": 0.23
+   }
+  ],
+  "SpecRogue": [
+   {
+    "name": "Combat Sinister",
+    "stats": {
+     "Stamina": 0.01,
+     "Agility": 1.96,
+     "Strength": 1.1,
+     "Crit Rating": 1.7,
+     "Haste Rating": 1.72,
+     "Hit Rating": 2.42,
+     "Expertise Rating": 2.55,
+     "Armor Penetration": 0.41,
+     "Spell Piercing": 0.19,
+     "Attack Power": 1
+    },
+    "mainHandDps": 10.57,
+    "offHandDps": 2.93
+   },
+   {
+    "name": "Combat Daggers",
+    "stats": {
+     "Stamina": 0.01,
+     "Agility": 1.95,
+     "Strength": 1.1,
+     "Crit Rating": 1.68,
+     "Haste Rating": 1.7,
+     "Hit Rating": 2.35,
+     "Expertise Rating": 2.21,
+     "Armor Penetration": 0.43,
+     "Spell Piercing": 0.21,
+     "Attack Power": 1
+    },
+    "mainHandDps": 10.18,
+    "offHandDps": 2.97
+   },
+   {
+    "name": "Subtlety",
+    "stats": {
+     "Stamina": 0.01,
+     "Agility": 1.93,
+     "Strength": 1.1,
+     "Crit Rating": 1.63,
+     "Haste Rating": 1.43,
+     "Hit Rating": 2.12,
+     "Expertise Rating": 2.42,
+     "Armor Penetration": 0.33,
+     "Spell Piercing": 0.16,
+     "Attack Power": 1
+    },
+    "mainHandDps": 10.47,
+    "offHandDps": 2.27
+   },
+   {
+    "name": "Assassination",
+    "stats": {
+     "Stamina": 0.01,
+     "Agility": 2.06,
+     "Strength": 1.1,
+     "Crit Rating": 2.02,
+     "Haste Rating": 1.93,
+     "Hit Rating": 2.8,
+     "Expertise Rating": 2.77,
+     "Armor Penetration": 0.4,
+     "Spell Piercing": 0.65,
+     "Attack Power": 1
+    },
+    "mainHandDps": 8.44,
+    "offHandDps": 4.16
+   }
+  ],
+  "SpecDpsPriest": [
+   {
+    "name": "Shadow",
+    "stats": {
+     "Intellect": 0.26,
+     "Spell Damage": 1,
+     "Shadow Damage": 1,
+     "Spell Piercing": 2.49,
+     "Hit Rating": 1.2,
+     "Crit Rating": 0.99,
+     "Haste Rating": -0.09,
+     "MP5": 0.01
+    }
+   },
+   {
+    "name": "Smite",
+    "stats": {
+     "Intellect": 0.58,
+     "Spell Damage": 1,
+     "Holy Damage": 0.81,
+     "Shadow Damage": 0.19,
+     "Spirit": 0.57,
+     "Hit Rating": 0.37,
+     "Crit Rating": 0.32,
+     "Haste Rating": 0.43,
+     "MP5": 1.46
+    }
+   }
+  ],
+  "SpecElementalShaman": [
+   {
+    "name": "Default",
+    "stats": {
+     "Intellect": 0.19,
+     "Spirit": 0.02,
+     "Spell Damage": 1,
+     "Fire Damage": 0.31,
+     "Nature Damage": 0.69,
+     "Spell Piercing": 1.81,
+     "Hit Rating": 1.18,
+     "Crit Rating": 0.61,
+     "Haste Rating": 1.23,
+     "MP5": 0.04
+    }
+   }
+  ],
+  "SpecEnhancementShaman": [
+   {
+    "name": "Pre-BiS",
+    "stats": {
+     "Strength": 2.2,
+     "Agility": 1.54,
+     "Intellect": 2.21,
+     "Spirit": 0.28,
+     "Attack Power": 1,
+     "Hit Rating": 7.7,
+     "Crit Rating": 2.91,
+     "Haste Rating": 2.52,
+     "Expertise Rating": 5.02,
+     "Armor Penetration": 0.39,
+     "Spell Damage": 1.38,
+     "Fire Damage": 0.69,
+     "Nature Damage": 0.69,
+     "Spell Piercing": 3.09
+    },
+    "mainHandDps": 14.44
+   }
+  ],
+  "SpecBalanceDruid": [
+   {
+    "name": "Pre-BiS",
+    "stats": {
+     "Intellect": 0.23,
+     "Spirit": 0.02,
+     "Spell Damage": 1,
+     "Arcane Damage": 0.62,
+     "Nature Damage": 0.38,
+     "Hit Rating": 1.15,
+     "Crit Rating": 0.72,
+     "Haste Rating": 1,
+     "MP5": 0.08
+    }
+   }
+  ],
+  "SpecFeralCatDruid": [
+   {
+    "name": "Cat",
+    "stats": {
+     "Strength": 0.5977432823539564,
+     "Agility": 0.6773983732451883,
+     "Intellect": 0.051207546726651565,
+     "Spirit": 0.021392051970248963,
+     "Attack Power": 0.24484098279105812,
+     "Hit Rating": 0.5750678345925792,
+     "Crit Rating": 0.5302933143768861,
+     "Haste Rating": 0.20705187119677856,
+     "Armor Penetration": 0.08256948379380487,
+     "Expertise Rating": 0.5498383658017366,
+     "MP5": 0.07172401996399011
+    },
+    "mainHandDps": 2.1684497515228793
+   }
+  ],
+  "SpecFeralBearDruid": [
+   {
+    "name": "Bear",
+    "stats": {
+     "Strength": 0.459347,
+     "Agility": 0.439837,
+     "Stamina": 1.110559,
+     "Attack Power": 0.208794,
+     "Hit Rating": 0.733454,
+     "Crit Rating": 0.345006,
+     "Haste Rating": 0.14917,
+     "Armor Penetration": 0.073036,
+     "Expertise Rating": 2.149009,
+     "Defense Rating": 1.870627,
+     "Dodge Rating": 0.222519,
+     "Armor": 0.202107,
+     "Bonus Armor": 0.202107,
+     "Health": 0.052131,
+     "Intellect": 0.000966
+    },
+    "mainHandDps": 2.923117
+   }
+  ]
+ }
+}

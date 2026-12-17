@@ -8,6 +8,7 @@
 
 import wowsims from '~/data/wowsims.json';
 import statNames from '~/data/statNames.json';
+import { itemScore, type StatWeights } from './weights';
 
 // Served by this site at the engine's version (scripts/sync-wowsims.mjs).
 const DB_BASE = `/wowsims/${wowsims.version}`; // core and indexes pre-compressed: src/wowsimsAssets.ts
@@ -37,6 +38,12 @@ export interface WowItem {
   reqLvl?: number;
   /** Weapons: 1 main hand, 2 one hand, 3 off hand, 4 two hand. */
   handType?: number;
+  /** The engine's WeaponType: 1 axe, 2 dagger, 3 fist, 4 mace, 5 held in the off hand, 6 polearm, 7 shield, 8 staff, 9 sword. */
+  weaponType?: number;
+  /** The engine's RangedWeaponType: 1 bow, 2 crossbow, 3 gun, 4 thrown, 5 wand, 6 idol, 7 libram, 8 totem. */
+  rangedWeaponType?: number;
+  /** A weapon's damage per second. */
+  dps?: number;
   /** 1 Alliance only, 2 Horde only. */
   faction?: number;
   /** Where it comes from; empty when the database doesn't say. */
@@ -101,7 +108,7 @@ export interface RawItem {
   setId?: number;
   reqLvl?: number;
   factionRestriction?: number;
-  scalingOptions?: Record<string, { ilvl?: number; stats?: Record<string, number> }>;
+  scalingOptions?: Record<string, { ilvl?: number; stats?: Record<string, number>; weaponDamageMin?: number; weaponDamageMax?: number }>;
   stats?: Record<string, number>;
   // Fields the sim engine needs but the UI panels don't:
   weaponType?: number;
@@ -359,18 +366,62 @@ export async function getSpellIcon(spellId: number): Promise<{ name: string; ico
 // an item's `type` holds (1 Head … 12 Trinket, 13 Weapon, 14 Ranged).
 const SLOT_ITEM_TYPES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 11, 12, 12, 13, 13, 14];
 
-export function slotAcceptsItem(slotIndex: number, item: WowItem): boolean {
+export function slotAcceptsItem(slotIndex: number, item: WowItem, classId?: number): boolean {
   if (item.type !== SLOT_ITEM_TYPES[slotIndex]) return false;
   // Main-hand-only and two-handed weapons don't go in the off hand, nor
   // off-hand-only ones (shields, held items) in the main hand.
   if (slotIndex === 15 && (item.handType === 1 || item.handType === 4)) return false;
   if (slotIndex === 14 && item.handType === 3) return false;
+  if (classId) {
+    if (!canUse(classId, item)) return false;
+    // A weapon in the off hand (not a shield or a held item) is dual wielding.
+    const offHandWeapon = slotIndex === 15 && item.weaponType !== 5 && item.weaponType !== 7;
+    if (offHandWeapon && !WEAPON_SKILLS[classId]?.dualWield) return false;
+  }
   return true;
 }
 
-/** The gear slots (SLOTS indices) an item can go in. */
-export function slotsForItem(item: WowItem): number[] {
-  return SLOT_ITEM_TYPES.flatMap((_, i) => (slotAcceptsItem(i, item) ? [i] : []));
+/** The gear slots (SLOTS indices) an item can go in: for that class, when given. */
+export function slotsForItem(item: WowItem, classId?: number): number[] {
+  return SLOT_ITEM_TYPES.flatMap((_, i) => (slotAcceptsItem(i, item, classId) ? [i] : []));
+}
+
+// The weapons each class can learn to use in classic (Blizzard class ids), by
+// the engine's WeaponType (1 axe, 2 dagger, 3 fist, 4 mace, 6 polearm, 8 staff,
+// 9 sword) and RangedWeaponType (1 bow, 2 crossbow, 3 gun, 4 thrown, 5 wand,
+// 6 idol, 7 libram, 8 totem). Anyone can hold an off-hand item (5).
+const WEAPON_SKILLS: Record<number, { oneHand: number[]; twoHand: number[]; ranged: number[]; shield?: boolean; dualWield?: boolean }> = {
+  1: { oneHand: [1, 2, 3, 4, 9], twoHand: [1, 4, 6, 8, 9], ranged: [1, 2, 3, 4], shield: true, dualWield: true }, // Warrior
+  2: { oneHand: [1, 4, 9], twoHand: [1, 4, 6, 9], ranged: [7], shield: true }, // Paladin
+  3: { oneHand: [1, 2, 3, 9], twoHand: [1, 6, 8, 9], ranged: [1, 2, 3, 4], dualWield: true }, // Hunter
+  4: { oneHand: [2, 3, 4, 9], twoHand: [], ranged: [1, 2, 3, 4], dualWield: true }, // Rogue
+  5: { oneHand: [2, 4], twoHand: [8], ranged: [5] }, // Priest
+  7: { oneHand: [1, 2, 3, 4], twoHand: [1, 4, 8], ranged: [8], shield: true }, // Shaman
+  8: { oneHand: [2, 9], twoHand: [8], ranged: [5] }, // Mage
+  9: { oneHand: [2, 9], twoHand: [8], ranged: [5] }, // Warlock
+  11: { oneHand: [2, 3, 4], twoHand: [4, 8], ranged: [6] }, // Druid
+};
+
+/** Whether a gear slot can hold a weapon (one with DPS) for the class: not a Shaman's off hand, nor a relic slot. */
+export function slotTakesWeapons(slotIndex: number, classId: number): boolean {
+  const skills = WEAPON_SKILLS[classId];
+  if (slotIndex === 14) return true;
+  if (slotIndex === 15) return !!skills?.dualWield;
+  if (slotIndex === 16) return !skills || skills.ranged.some(t => t <= 5);
+  return false;
+}
+
+/** Whether a class can use a weapon, shield, ranged weapon or relic at all (anything else: yes). */
+export function canUse(classId: number, item: WowItem): boolean {
+  const skills = WEAPON_SKILLS[classId];
+  if (!skills) return true;
+  if (item.type === 13 && item.weaponType) {
+    if (item.weaponType === 5) return true;
+    if (item.weaponType === 7) return !!skills.shield;
+    return (item.handType === 4 ? skills.twoHand : skills.oneHand).includes(item.weaponType);
+  }
+  if (item.type === 14 && item.rangedWeaponType) return skills.ranged.includes(item.rangedWeaponType);
+  return true;
 }
 
 // --- Item search -----------------------------------------------------------
@@ -414,7 +465,8 @@ export const DEFAULT_ITEM_FILTERS: ItemFilters = {
   hiddenRaids: [],
 };
 
-export type ItemSort = 'ilvl' | 'name' | 'quality' | 'reqLvl';
+/** score: by the spec's stat weights (src/lib/weights.ts); dps: a weapon's damage per second. */
+export type ItemSort = 'score' | 'dps' | 'ilvl' | 'name' | 'quality' | 'reqLvl';
 
 export interface SearchOptions {
   slotIndex?: number;
@@ -424,6 +476,8 @@ export interface SearchOptions {
   query?: string;
   filters?: ItemFilters;
   sort?: ItemSort;
+  /** The spec's stat weights, for sort 'score'. */
+  weights?: StatWeights;
   limit?: number;
 }
 
@@ -511,7 +565,7 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
   const maxArmor = opts.classId ? CLASS_ARMOR[opts.classId] : undefined;
   const out: WowItem[] = [];
   for (const item of candidates) {
-    if (opts.slotIndex !== undefined ? !slotAcceptsItem(opts.slotIndex, item) : !slotsForItem(item).length) continue;
+    if (opts.slotIndex !== undefined ? !slotAcceptsItem(opts.slotIndex, item, opts.classId) : !slotsForItem(item, opts.classId).length) continue;
     if (opts.classId && item.classAllowlist && !item.classAllowlist.includes(opts.classId)) continue;
     if (maxArmor && ARMOR_ITEM_TYPES.has(item.type) && item.armorType > maxArmor) continue;
     const name = item.name.toLowerCase();
@@ -526,12 +580,23 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
     if (item.sources.length && !item.sources.some(s => sources.has(s.kind) && !(s.kind === 'raid' && s.zoneId !== undefined && hiddenRaids.has(s.zoneId)))) continue;
     out.push(item);
   }
-  const sort = opts.sort ?? 'ilvl';
-  // A stat search, in the default order: the most of those stats first.
+  // Best for the spec needs its weights; without them, item level.
+  const sort = opts.sort === 'score' && !opts.weights ? 'ilvl' : (opts.sort ?? 'ilvl');
+  const scores = new Map<WowItem, number>();
+  const score = (i: WowItem) => {
+    let s = scores.get(i);
+    if (s === undefined) scores.set(i, (s = itemScore(i, opts.weights!, opts.slotIndex)));
+    return s;
+  };
+  // A stat search, in a default order: the most of those stats first.
   const amount = (i: WowItem) => queryStats.reduce((sum, st) => sum + (i.stats[st] ?? 0), 0);
   out.sort((a, b) =>
-    queryStats.length && sort === 'ilvl'
-      ? amount(b) - amount(a) || b.ilvl - a.ilvl
+    queryStats.length && (sort === 'ilvl' || sort === 'score')
+      ? amount(b) - amount(a) || (sort === 'score' ? score(b) - score(a) : 0) || b.ilvl - a.ilvl
+      : sort === 'score'
+      ? score(b) - score(a) || b.ilvl - a.ilvl
+      : sort === 'dps'
+      ? (b.dps ?? 0) - (a.dps ?? 0) || b.ilvl - a.ilvl
       : sort === 'name'
       ? a.name.localeCompare(b.name)
       : sort === 'quality'

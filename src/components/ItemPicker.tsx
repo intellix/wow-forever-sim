@@ -1,7 +1,9 @@
 // The item list for one gear slot: search, sort and filters (the same ones
 // wowsims.com offers: item level, required level, faction, quality, stats,
-// source and raid), with each row saying where the item comes from. The
-// filters are shared by every slot and remembered in this browser.
+// source and raid), with each row saying where the item comes from. Only what
+// the class can use is listed, best for its spec first (by wowsims' stat
+// weights, src/lib/weights.ts). The filters are shared by every slot and
+// remembered in this browser.
 
 import { $, component$, useSignal, useTask$, useVisibleTask$, type QRL, type Signal } from '@qwik.dev/core';
 import {
@@ -12,6 +14,7 @@ import {
   raceFaction,
   raidZones,
   searchItems,
+  slotTakesWeapons,
   type ItemFilters,
   type ItemSort,
   type SourceKind,
@@ -22,9 +25,11 @@ import { ItemTooltip } from './ItemTooltip';
 import { X } from './icons';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
+import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
-export const SORT_KEY = 'guild-forge.item-sort';
+// v2: "Best for your spec" became the default, over item level (saved by everyone before).
+export const SORT_KEY = 'guild-forge.item-sort.v2';
 const PAGE = 50;
 
 // Browser storage can be missing or blocked; the defaults stand in.
@@ -45,6 +50,8 @@ function save(key: string, value: unknown) {
 }
 
 const SORTS: Array<{ id: ItemSort; label: string }> = [
+  { id: 'score', label: 'Best for your spec' },
+  { id: 'dps', label: 'Weapon DPS' },
   { id: 'ilvl', label: 'Item level' },
   { id: 'quality', label: 'Quality' },
   { id: 'reqLvl', label: 'Required level' },
@@ -319,16 +326,26 @@ const FiltersDialog = component$<{ filters: Signal<ItemFilters>; onClose$: QRL<(
   );
 });
 
+/** The sorts a slot offers: by the spec's weights when it has some, by weapon DPS where the class holds weapons. */
+const sortsFor = (slotIndex: number, classId: number, spec: string | undefined) =>
+  SORTS.filter(o => (o.id === 'score' ? weightSetsFor(spec).length > 0 : o.id === 'dps' ? slotTakesWeapons(slotIndex, classId) : true));
+
 export const ItemPicker = component$<{
   slotIndex: number;
   classId: number;
+  /** The spec it's for (SpecKey), for its stat weights. */
+  spec?: string;
   race: string;
   label: string;
   onPick$: QRL<(item: WowItem) => void>;
   onClose$: QRL<() => void>;
-}>(({ slotIndex, classId, race, label, onPick$, onClose$ }) => {
+}>(({ slotIndex, classId, spec, race, label, onPick$, onClose$ }) => {
   const query = useSignal('');
-  const sort = useSignal<ItemSort>('ilvl');
+  const sorts = sortsFor(slotIndex, classId, spec);
+  const sort = useSignal<ItemSort>(sorts[0].id);
+  // Which of the spec's weight sets scores the items (Fury or Arms…).
+  const weightSets = weightSetsFor(spec);
+  const weightsName = useSignal(weightSets[0]?.name ?? '');
   const filters = useSignal<ItemFilters>(DEFAULT_ITEM_FILTERS);
   const loaded = useSignal(false);
   const showFilters = useSignal(false);
@@ -339,7 +356,10 @@ export const ItemPicker = component$<{
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
   useVisibleTask$(() => {
     filters.value = loadSaved(FILTERS_KEY, DEFAULT_ITEM_FILTERS);
-    sort.value = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: 'ilvl' }).sort;
+    // The sort last chosen, where this slot offers it.
+    const saved = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: sorts[0].id }).sort;
+    sort.value = sorts.some(o => o.id === saved) ? saved : sorts[0].id;
+    weightsName.value = chosenWeights(spec)?.name ?? '';
     loaded.value = true;
     inputRef.value?.focus();
   });
@@ -349,6 +369,7 @@ export const ItemPicker = component$<{
     const f = track(filters);
     const s = track(sort);
     const n = track(limit);
+    const weights = weightSets.find(w => w.name === track(weightsName));
     if (!track(loaded)) return;
     let alive = true;
     cleanup(() => {
@@ -356,12 +377,13 @@ export const ItemPicker = component$<{
     });
     save(FILTERS_KEY, f);
     save(SORT_KEY, { sort: s });
-    const r = await searchItems({ slotIndex, classId, faction: raceFaction(race), query: q, filters: f, sort: s, limit: n });
+    const r = await searchItems({ slotIndex, classId, faction: raceFaction(race), query: q, filters: f, sort: s, weights, limit: n });
     if (alive) results.value = r;
   });
 
   const active = activeCount(filters.value);
   const r = results.value;
+  const weights = sort.value === 'score' ? weightSets.find(w => w.name === weightsName.value) : undefined;
 
   return (
     <>
@@ -380,7 +402,7 @@ export const ItemPicker = component$<{
             onChange$={(_, el) => (sort.value = el.value as ItemSort)}
             class="rounded-md border border-slate-700 bg-slate-900 py-1 pl-2 pr-6 text-[11px] text-slate-300 outline-hidden focus:border-sky-500"
           >
-            {SORTS.map(o => (
+            {sorts.map(o => (
               <option key={o.id} value={o.id} selected={sort.value === o.id}>
                 {o.label}
               </option>
@@ -419,6 +441,18 @@ export const ItemPicker = component$<{
                       {item.sources.length ? item.sources.map(s => s.label).join(' / ') : 'Source unknown'}
                     </span>
                   </span>
+                  {/* What it's sorted by, beside the item level. */}
+                  {weights ? (
+                    <span class="w-10 shrink-0 text-right leading-tight" title={`Its stats (and weapon DPS) times wowsims' ${weights.name} stat weights`}>
+                      <span class="block text-xs font-semibold tabular-nums text-amber-300">{Math.round(itemScore(item, weights, slotIndex))}</span>
+                      <span class="block text-[9px] uppercase tracking-wide text-slate-500">score</span>
+                    </span>
+                  ) : sort.value === 'dps' && item.dps ? (
+                    <span class="w-10 shrink-0 text-right leading-tight">
+                      <span class="block text-xs font-semibold tabular-nums text-amber-300">{item.dps.toFixed(1)}</span>
+                      <span class="block text-[9px] uppercase tracking-wide text-slate-500">dps</span>
+                    </span>
+                  ) : null}
                   {item.ilvl ? (
                     <span class="shrink-0 text-right leading-tight">
                       <span class="block text-xs font-semibold tabular-nums text-slate-200">{item.ilvl}</span>
@@ -441,8 +475,31 @@ export const ItemPicker = component$<{
           )}
         </ul>
         {r && r.total > 0 && (
-          <div class="flex items-center justify-between border-t border-slate-800 px-3 py-1.5 text-[10px] text-slate-500">
-            <span>
+          <div class="flex items-center justify-between gap-3 border-t border-slate-800 px-3 py-1.5 text-[10px] text-slate-500">
+            {/* Scored with which of the spec's weight sets (Fury, Arms…). */}
+            {weights && (
+              <label class="flex min-w-0 items-center gap-1" title="wowsims' stat weights the scores use">
+                Weights
+                {weightSets.length > 1 ? (
+                  <select
+                    onChange$={(_, el) => {
+                      weightsName.value = el.value;
+                      if (spec) chooseWeights(spec, el.value);
+                    }}
+                    class="min-w-0 rounded-sm border border-slate-700 bg-slate-900 py-px pl-1 pr-5 text-[10px] text-slate-300 outline-hidden focus:border-sky-500"
+                  >
+                    {weightSets.map(w => (
+                      <option key={w.name} value={w.name} selected={w.name === weights.name}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <span class="text-slate-400">{weights.name}</span>
+                )}
+              </label>
+            )}
+            <span class="ml-auto shrink-0">
               {r.items.length < r.total ? `${r.items.length} of ${r.total.toLocaleString('en-US')} items` : `${r.total.toLocaleString('en-US')} items`}
             </span>
             {r.items.length < r.total && (

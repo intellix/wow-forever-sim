@@ -13,7 +13,8 @@ import { characterKey, knownCharacters, loadLastImport, loadRecent, rememberImpo
 import { importCharacter } from '~/lib/importCharacter';
 import { copyShareLink } from '~/lib/localStore';
 import { ItemDbContext, WorkspaceContext, activeTabOf, blankConfigFor, blankTab, characterDisplayName, openTab, plain, specLabel, tabFromImport, tabLabel } from '~/lib/workspace';
-import { SPECS, classCrest, specIcon } from '~/lib/specs';
+import { SPECS, classCrest, specIcon, specOf } from '~/lib/specs';
+import { chosenWeights } from '~/lib/weights';
 import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
@@ -99,7 +100,7 @@ export const CommandPalette = component$(() => {
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
   useVisibleTask$(() => {
     filters.value = loadSaved(FILTERS_KEY, DEFAULT_ITEM_FILTERS);
-    sort.value = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: 'ilvl' }).sort;
+    sort.value = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: 'score' }).sort;
     recent.value = loadRecent();
     last.value = loadLastImport();
     inputRef.value?.focus();
@@ -122,7 +123,15 @@ export const CommandPalette = component$(() => {
       items.value = [];
       return;
     }
-    const r = await searchItems({ classId: t.config.classId, faction: raceFaction(t.config.race), query: q, filters: f, sort: s, limit: 25 });
+    const r = await searchItems({
+      classId: t.config.classId,
+      faction: raceFaction(t.config.race),
+      query: q,
+      filters: f,
+      sort: s,
+      weights: chosenWeights(specOf(t.config)?.key),
+      limit: 25,
+    });
     if (alive) {
       items.value = r.items;
       itemStats.value = r.stats;
@@ -200,7 +209,7 @@ export const CommandPalette = component$(() => {
     if (row.kind === 'item') {
       if (!current) return;
       const g = current.config.gear;
-      const target = slot ?? defaultSlot(slotsForItem(row.item), g, id => db.value?.itemsById.get(id)?.ilvl ?? 0);
+      const target = slot ?? defaultSlot(slotsForItem(row.item, current?.config.classId), g, id => db.value?.itemsById.get(id)?.ilvl ?? 0);
       current.config.gear = plain(equip(g, row.item, target));
       ws.showPalette = false;
     } else if (row.kind === 'tab') {
@@ -278,7 +287,7 @@ export const CommandPalette = component$(() => {
                 index++;
                 const i = index;
                 if (row.kind === 'item') {
-                  const slots = slotsForItem(row.item);
+                  const slots = slotsForItem(row.item, tab?.config.classId);
                   const target = defaultSlot(slots, gear, ilvlOf);
                   const replacing = gear[target];
                   return (

@@ -106,6 +106,10 @@ function shown(r, describe) {
     stats,
     ...(r.reqLvl ? { reqLvl: r.reqLvl } : {}),
     ...(r.handType ? { handType: r.handType } : {}),
+    // What kind of weapon (who can use it), and its damage per second.
+    ...(r.weaponType ? { weaponType: r.weaponType } : {}),
+    ...(r.rangedWeaponType ? { rangedWeaponType: r.rangedWeaponType } : {}),
+    ...(top?.weaponDamageMax && r.weaponSpeed ? { dps: Math.round(((top.weaponDamageMin + top.weaponDamageMax) / 2 / r.weaponSpeed) * 10) / 10 } : {}),
     ...(r.factionRestriction ? { faction: r.factionRestriction } : {}),
     sources: (r.sources ?? []).map(describe),
   };

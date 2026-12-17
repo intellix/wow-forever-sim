@@ -3,7 +3,7 @@
 // wowsims at runtime, cached for good (the path names the version), and the
 // engine always matches the presets and talents extracted with it.
 //
-//   npm run sync:wowsims   (this, then extract-presets and extract-talents)
+//   npm run sync:wowsims   (this, then extract-presets, extract-talents and extract-weights)
 //
 // The engine (lib.wasm) is only published built on wowsims.com; the item
 // database comes from their repository at the engine's exact version, split
