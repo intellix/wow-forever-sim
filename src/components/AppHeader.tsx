@@ -140,11 +140,14 @@ export const AppHeader = component$<{ placeholder?: "loading" | "fading" | "none
                 )}
               </button>
               <button
-                onClick$={async () => {
+                onClick$={async (_, el) => {
                   const runs = t.runs.filter((r) => !r.pending).length;
+                  // Asked right under this ✕, not across the page.
+                  const at = el.getBoundingClientRect();
                   if (
                     runs &&
                     !(await confirm({
+                      anchor: { x: at.left + at.width / 2, y: at.bottom },
                       title: `Close ${tabLabel(t)}?`,
                       message: `Its timeline (${runs} simulation run${runs === 1 ? "" : "s"}) is only kept in this browser, and goes with the tab. A share link keeps the build itself.`,
                       confirmLabel: "Close tab",

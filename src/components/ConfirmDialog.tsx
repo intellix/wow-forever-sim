@@ -26,7 +26,18 @@ export interface ConfirmOptions {
   confirmLabel: string;
   /** Going ahead loses something: the button is red. */
   danger?: boolean;
+  /**
+   * Where it was asked from (viewport px: the middle and bottom of the button
+   * clicked): it opens just under there, its buttons near the pointer, rather
+   * than in the middle of the page.
+   */
+  anchor?: { x: number; y: number };
 }
+
+// An anchored dialog's width, and the most of it right of the anchor (so its
+// buttons, at the bottom right, sit just under the pointer).
+const ANCHORED_WIDTH = 320;
+const RIGHT_OF_ANCHOR = 40;
 
 interface ConfirmState {
   open: ConfirmOptions | null;
@@ -78,16 +89,29 @@ export const ConfirmDialog = component$(() => {
   });
 
   if (!state.open) return null;
-  const { title, message, confirmLabel, danger } = state.open;
+  const { title, message, confirmLabel, danger, anchor } = state.open;
+  // Anchored: under the anchor, kept on screen, its arrow pointing at it.
+  const left = anchor ? Math.min(Math.max(8, anchor.x + RIGHT_OF_ANCHOR - ANCHORED_WIDTH), window.innerWidth - ANCHORED_WIDTH - 8) : 0;
   return (
-    <div class="fixed inset-0 z-60 flex items-center justify-center bg-black/60 p-4" onClick$={() => answer(false)}>
+    <div
+      class={`fixed inset-0 z-60 ${anchor ? 'bg-black/20' : 'flex items-center justify-center bg-black/60 p-4'}`}
+      onClick$={() => answer(false)}
+    >
       <div
         role="alertdialog"
         aria-modal="true"
         aria-label={title}
-        class="w-full max-w-sm rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl"
+        class={`rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl ${anchor ? 'fixed max-w-[calc(100vw-16px)]' : 'w-full max-w-sm'}`}
+        style={anchor ? { top: `${anchor.y + 10}px`, left: `${left}px`, width: `${ANCHORED_WIDTH}px` } : undefined}
         stoppropagation:click
       >
+        {anchor && (
+          <span
+            class="absolute -top-[7px] h-3 w-3 rotate-45 border-l border-t border-slate-700 bg-slate-900"
+            style={{ left: `${Math.min(Math.max(anchor.x - left - 6, 12), ANCHORED_WIDTH - 24)}px` }}
+            aria-hidden="true"
+          />
+        )}
         <h2 class="text-base font-semibold text-slate-100">{title}</h2>
         {message && <p class="mt-2 text-sm leading-relaxed text-slate-400">{message}</p>}
         <div class="mt-5 flex justify-end gap-2">
