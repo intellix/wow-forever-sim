@@ -16,6 +16,7 @@ import { ItemDbContext, WorkspaceContext, activeTabOf, blankConfigFor, blankTab,
 import { SPECS, classCrest, specIcon } from '~/lib/specs';
 import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
+import { ItemTooltip } from './ItemTooltip';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { beforeSwitch } from '~/lib/scrollAnchor';
@@ -89,6 +90,8 @@ export const CommandPalette = component$(() => {
   const recent = useSignal<KnownCharacter[]>([]);
   const last = useSignal<{ region?: Region; ruleset?: RulesetKey }>({});
   const active = useSignal(0);
+  // The row was chosen with ↑/↓, not the mouse: its item shows its tooltip.
+  const byKeyboard = useSignal(false);
   const busy = useSignal<string | null>(null);
   const note = useSignal<string | null>(null);
   const inputRef = useSignal<HTMLInputElement>();
@@ -251,14 +254,19 @@ export const CommandPalette = component$(() => {
         <input
           ref={inputRef}
           bind:value={query}
+          onInput$={() => (byKeyboard.value = false)}
           placeholder={tab ? 'Search items, characters (hreta-theal), actions…' : 'Import a character (hreta-theal), or an action…'}
           class="w-full border-b border-slate-700 bg-slate-800 px-4 py-3 text-sm text-slate-100 outline-hidden placeholder:text-slate-500"
           onKeyDown$={(e: KeyboardEvent) => {
             const n = rows.length;
             if (e.key === 'Escape') close();
-            else if (e.key === 'ArrowDown' && n) active.value = (active.value + 1) % n;
-            else if (e.key === 'ArrowUp' && n) active.value = (active.value - 1 + n) % n;
-            else if (e.key === 'Enter' && rows[active.value]) run(rows[active.value]);
+            else if (e.key === 'ArrowDown' && n) {
+              active.value = (active.value + 1) % n;
+              byKeyboard.value = true;
+            } else if (e.key === 'ArrowUp' && n) {
+              active.value = (active.value - 1 + n) % n;
+              byKeyboard.value = true;
+            } else if (e.key === 'Enter' && rows[active.value]) run(rows[active.value]);
           }}
         />
         {note.value && <div class="border-b border-slate-800 px-4 py-2 text-xs text-amber-200">{note.value}</div>}
@@ -274,49 +282,58 @@ export const CommandPalette = component$(() => {
                   const target = defaultSlot(slots, gear, ilvlOf);
                   const replacing = gear[target];
                   return (
-                    <div key={`i${row.item.id}`} class={`group/prow ${rowClass(i)}`} onMouseEnter$={() => (active.value = i)}>
-                      <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-center gap-2.5 text-left">
-                        <ItemIcon item={row.item} size={28} />
-                        <span class="min-w-0 flex-1">
-                          <span class="flex min-w-0 items-baseline gap-2">
-                            <span class="truncate text-sm font-medium" style={{ color: QUALITY_COLORS[row.item.quality] ?? '#9d9d97' }}>
-                              {row.item.name}
+                    // Its tooltip, beside the palette: on hover, or while it's the row chosen with ↑/↓.
+                    <ItemTooltip key={`i${row.item.id}`} item={row.item} side="right" block open={byKeyboard.value && i === active.value}>
+                      <div
+                        class={`group/prow w-full ${rowClass(i)}`}
+                        onMouseEnter$={() => {
+                          active.value = i;
+                          byKeyboard.value = false;
+                        }}
+                      >
+                        <button onClick$={() => run(row)} class="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                          <ItemIcon item={row.item} size={28} />
+                          <span class="min-w-0 flex-1">
+                            <span class="flex min-w-0 items-baseline gap-2">
+                              <span class="truncate text-sm font-medium" style={{ color: QUALITY_COLORS[row.item.quality] ?? '#9d9d97' }}>
+                                {row.item.name}
+                              </span>
+                              {itemStats.value.map(st =>
+                                row.item.stats[st] ? (
+                                  <span key={st} class="shrink-0 text-[11px] font-medium tabular-nums text-amber-300">
+                                    +{Math.round(row.item.stats[st])} {st}
+                                  </span>
+                                ) : null,
+                              )}
                             </span>
-                            {itemStats.value.map(st =>
-                              row.item.stats[st] ? (
-                                <span key={st} class="shrink-0 text-[11px] font-medium tabular-nums text-amber-300">
-                                  +{Math.round(row.item.stats[st])} {st}
-                                </span>
-                              ) : null,
-                            )}
+                            <span class="block truncate text-[11px] text-slate-500">
+                              {SLOT_LABELS[SLOTS[target]]}
+                              {replacing ? ` · replaces ${nameOf(replacing.id)}` : ' · empty slot'}
+                              {row.item.sources[0] ? ` · ${row.item.sources[0].label}` : ''}
+                            </span>
                           </span>
-                          <span class="block truncate text-[11px] text-slate-500">
-                            {SLOT_LABELS[SLOTS[target]]}
-                            {replacing ? ` · replaces ${nameOf(replacing.id)}` : ' · empty slot'}
-                            {row.item.sources[0] ? ` · ${row.item.sources[0].label}` : ''}
-                          </span>
-                        </span>
-                        {row.item.ilvl ? <span class="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{row.item.ilvl}</span> : null}
-                      </button>
-                      <WowheadLink
-                        href={wowheadUrl('item', row.item.id)}
-                        name={row.item.name}
-                        class={i === active.value ? '' : 'opacity-0 focus:opacity-100 group-hover/prow:opacity-100 pointer-coarse:opacity-100'}
-                      />
-                      {/* Two-slot items: the other slot, one click away. */}
-                      {slots
-                        .filter(s => s !== target)
-                        .map(s => (
-                          <button
-                            key={s}
-                            onClick$={() => run(row, s)}
-                            class="shrink-0 rounded-md border border-slate-700 px-2 py-0.5 text-[11px] text-slate-400 hover:border-sky-500 hover:text-sky-300"
-                            title={gear[s] ? `Replace ${nameOf(gear[s]!.id)} instead` : `Put it in the empty ${SLOT_LABELS[SLOTS[s]]} slot`}
-                          >
-                            {SLOT_LABELS[SLOTS[s]]}
-                          </button>
-                        ))}
-                    </div>
+                          {row.item.ilvl ? <span class="shrink-0 text-xs font-semibold tabular-nums text-slate-300">{row.item.ilvl}</span> : null}
+                        </button>
+                        <WowheadLink
+                          href={wowheadUrl('item', row.item.id)}
+                          name={row.item.name}
+                          class={i === active.value ? '' : 'opacity-0 focus:opacity-100 group-hover/prow:opacity-100 pointer-coarse:opacity-100'}
+                        />
+                        {/* Two-slot items: the other slot, one click away. */}
+                        {slots
+                          .filter(s => s !== target)
+                          .map(s => (
+                            <button
+                              key={s}
+                              onClick$={() => run(row, s)}
+                              class="shrink-0 rounded-md border border-slate-700 px-2 py-0.5 text-[11px] text-slate-400 hover:border-sky-500 hover:text-sky-300"
+                              title={gear[s] ? `Replace ${nameOf(gear[s]!.id)} instead` : `Put it in the empty ${SLOT_LABELS[SLOTS[s]]} slot`}
+                            >
+                              {SLOT_LABELS[SLOTS[s]]}
+                            </button>
+                          ))}
+                      </div>
+                    </ItemTooltip>
                   );
                 }
                 if (row.kind === 'import') {

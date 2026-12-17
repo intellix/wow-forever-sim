@@ -8,13 +8,15 @@ interface ItemTooltipProps {
   side?: 'left' | 'right';
   /** Stretch to the container's width (list rows), rather than fit the content. */
   block?: boolean;
+  /** Shown without hovering: the row chosen with the keyboard, say. */
+  open?: boolean;
 }
 
 // WoW-style tooltip for an item, an enchant, or both. It is positioned
 // relative to the hovered element (never on top of it) and clamped to the
 // viewport. Repositions while visible so late-loading content (icons) and
 // window resizes don't leave it misplaced.
-export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side = 'right', block = false }) => {
+export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side = 'right', block = false, open = false }) => {
   const show = useSignal(false);
   const ready = useSignal(false);
   const anchorRef = useSignal<HTMLElement>();
@@ -22,7 +24,7 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
 
   // eslint-disable-next-line qwik/no-use-visible-task -- measures layout while shown
   useVisibleTask$(({ track, cleanup }) => {
-    if (!track(show)) {
+    if (!track(() => show.value || open)) {
       ready.value = false;
       return;
     }
@@ -75,7 +77,7 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
       onMouseLeave$={() => (show.value = false)}
     >
       <Slot />
-      {show.value && (
+      {(show.value || open) && (
         <div
           ref={tipRef}
           class={`pointer-events-none fixed z-50 w-72 rounded-lg border border-sky-900 bg-slate-950/95 p-3 text-xs leading-relaxed shadow-2xl shadow-black/60 ${ready.value ? 'visible' : 'invisible'}`}
