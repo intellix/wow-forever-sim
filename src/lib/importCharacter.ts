@@ -9,7 +9,11 @@ export async function importCharacter(lookup: ArmoryLookup): Promise<ImportResul
   const character = await fetchArmoryCharacter(lookup);
   const result = armoryToConfig(character, await gearExists(character.items.map(i => i.id)));
   // The Armory's talent spell IDs become the sim's positional talent string,
-  // so the talent panel opens with the character's real build.
-  result.config.talents = await talentStringFromArmory(result.config.classId, character.talents);
+  // so the talent panel opens with the character's real build: the active
+  // group's, from Blizzard when it said (a step fresher), and the other spec's too.
+  const active = character.talentGroups?.find(g => g.active && g.talents.length);
+  const other = character.talentGroups?.find(g => !g.active && g.talents.length);
+  result.config.talents = await talentStringFromArmory(result.config.classId, active?.talents ?? character.talents);
+  if (other) result.otherTalents = await talentStringFromArmory(result.config.classId, other.talents);
   return result;
 }

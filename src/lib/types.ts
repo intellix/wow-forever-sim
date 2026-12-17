@@ -64,6 +64,10 @@ export interface ArmoryCharacter {
   items: Array<{ slot: string; id: number; enchant?: number }>;
   talents: Array<{ spellId: number; talentId: number; rank: number }>;
   professions: string[];
+  /** Blizzard's talent groups (dual spec): both, and which is active (/api/armory). */
+  talentGroups?: Array<{ active: boolean; talents: Array<{ spellId: number; talentId: number; rank: number }> }>;
+  /** When it last logged out (ms): the Armory's data is as of then. */
+  lastLogin?: number;
 }
 
 /** The playable races and their factions (1 Alliance, 2 Horde); Forever adds the two Skyborne. */

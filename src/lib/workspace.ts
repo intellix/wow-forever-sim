@@ -11,10 +11,15 @@ import { baselineRun } from './runs';
 import type { SimOptions, SimResult } from './simEngine';
 import type { ItemDb } from './wowDb';
 
+export type ImportedBuild = Pick<BuildConfig, 'gear' | 'talents'> & { otherTalents?: string };
+
 export interface WorkspaceTab {
   key: string;
   config: BuildConfig;
-  imported: Pick<BuildConfig, 'gear' | 'talents'> | null;
+  /** As imported: the gear, the talents, and the other spec's talents (dual spec). */
+  imported: ImportedBuild | null;
+  /** When the Armory's data was from: the character's last logout (ms). */
+  armoryAsOf?: number;
   characterName: string;
   region: string;
   ruleset: string;
@@ -140,7 +145,8 @@ export function tabFromImport(result: ImportResult, lookup: { name: string; regi
     config,
     // The timeline starts at the import, so it can be restored straight away.
     runs: [baselineRun(config)],
-    imported: plain({ gear: result.config.gear, talents: result.config.talents }),
+    imported: plain({ gear: result.config.gear, talents: result.config.talents, ...(result.otherTalents ? { otherTalents: result.otherTalents } : {}) }),
+    ...(result.character.lastLogin ? { armoryAsOf: result.character.lastLogin } : {}),
     characterName: lookup.name,
     region: lookup.region,
     ruleset: lookup.ruleset,
@@ -196,6 +202,20 @@ export function tabDps(t: WorkspaceTab): number | null {
   const last = [...t.runs].reverse().find(r => !r.pending);
   return last ? last.dps : null;
 }
+
+/** How long ago a time was, roughly: "just now", "40 min ago", "3 h ago", "2 days ago". */
+export function timeAgo(ms: number, now = Date.now()): string {
+  const min = Math.round((now - ms) / 60000);
+  if (min < 2) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  if (h < 36) return `${h} h ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+/** What an Armory import's age means, for its tooltips. */
+export const armoryAgeNote = (ms: number) =>
+  `The Armory updates when a character logs out: this is as of its last logout, ${timeAgo(ms)} (${new Date(ms).toLocaleString()}). Changed talents or gear since? Log out, then import again.`;
 
 export function tabTitle(t: WorkspaceTab): string {
   return t.characterName

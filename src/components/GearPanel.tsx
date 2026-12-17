@@ -1,7 +1,7 @@
 import { Pending, component$, Fragment, useContext, useSignal, useTask$, useVisibleTask$, type QRL } from '@qwik.dev/core';
 import { SLOTS, SLOT_LABELS, CLASS_NAMES, type BuildConfig, type GearEntry } from '~/lib/types';
 import { displayStats, enchantsForSlot, isAbsentItem, enchantStatList, formatStats, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
-import { HoverStatContext, ItemDbContext } from '~/lib/workspace';
+import { HoverStatContext, ItemDbContext, armoryAgeNote, timeAgo } from '~/lib/workspace';
 import { enchantWowheadUrl, wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { ItemIcon } from './ItemIcon';
@@ -16,6 +16,8 @@ import { Bar, PresetSkeleton, TextBar } from './SkeletonParts';
 interface GearPanelProps {
   config: BuildConfig;
   imported: Pick<BuildConfig, 'gear' | 'talents'> | null;
+  /** When the Armory's data was from (the character's last logout, ms). */
+  armoryAsOf?: number;
   onChange$: QRL<(gear: Array<GearEntry | null>) => void>;
 }
 
@@ -335,7 +337,7 @@ const GearSlot = component$<{
   );
 });
 
-export const GearPanel = component$<GearPanelProps>(({ config, imported, onChange$ }) => {
+export const GearPanel = component$<GearPanelProps>(({ config, imported, armoryAsOf, onChange$ }) => {
   const db = useContext(ItemDbContext);
   const hoverStat = useContext(HoverStatContext);
   const className = CLASS_NAMES[config.classId] ?? '';
@@ -371,7 +373,12 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
                 GearScore <span class="font-semibold tabular-nums text-amber-200">{worn.score.toLocaleString('en-US')}</span> · ilvl{' '}
                 <span class="tabular-nums text-slate-300">{worn.ilvl}</span>
               </span>
-            ) : config.gear.some(Boolean) ? (
+            ) : null}
+            {/* How fresh the Armory's data is: it only updates at a logout. */}
+            {worn && armoryAsOf ? (
+              <span title={armoryAgeNote(armoryAsOf)}> · Armory {timeAgo(armoryAsOf)}</span>
+            ) : null}
+            {worn ? null : config.gear.some(Boolean) ? (
               <TextBar class="w-40" />
             ) : (
               'No gear yet'

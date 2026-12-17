@@ -111,6 +111,8 @@ const ARMORY_SLOTS: Record<string, number> = {
 export interface ImportResult {
   character: ArmoryCharacter;
   config: BuildConfig;
+  /** The other spec's talent string (dual spec), when the character has one. */
+  otherTalents?: string;
   missingItems: number[];
   missingEnchants: number[];
 }

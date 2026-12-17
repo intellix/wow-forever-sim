@@ -5,7 +5,7 @@ import { rulesetLabel } from '~/lib/characters';
 import { SLOTS, type BuildConfig, type GearEntry } from '~/lib/types';
 import { buildIcon, classCrest, treeIconForName, treePoints } from '~/lib/specs';
 import { gearExists, itemIconUrl, spellIconUrl } from '~/lib/wowDb';
-import { ItemDbContext, characterDisplayName } from '~/lib/workspace';
+import { ItemDbContext, characterDisplayName, type ImportedBuild } from '~/lib/workspace';
 import { PresetMenu, type MenuOption, PRESET_FIELD, PRESET_LABEL } from './PresetMenu';
 
 // Each menu's "None": no gear, no talents (no preset can have this key).
@@ -31,8 +31,8 @@ const playerKey = (p: { name: string; region: string; ruleset: string }) => `pla
 
 interface PresetSelectProps {
   config: BuildConfig;
-  // Gear/talents exactly as imported, for the "Imported" option.
-  imported: Pick<BuildConfig, 'gear' | 'talents'> | null;
+  // Gear/talents exactly as imported, for the "Imported" option (and the other spec's).
+  imported: ImportedBuild | null;
 }
 
 export const GearPresetSelect = component$<
@@ -205,13 +205,19 @@ export const TalentPresetSelect = component$<
   const options: MenuOption[] = [
     { key: NONE_KEY, label: 'None', sub: 'No points spent' },
     ...(imported ? [{ key: 'imported', label: 'Imported', icon: iconOf(imported.talents), sub: sub(imported.talents) }] : []),
+    // Dual spec: the character's other talents, as the Armory has them.
+    ...(imported?.otherTalents
+      ? [{ key: 'imported-other', label: 'Imported · other spec', icon: iconOf(imported.otherTalents), sub: sub(imported.otherTalents) }]
+      : []),
     ...talentPresets.map(t => ({ key: t.key, label: t.label, icon: iconOf(t.talents), sub: sub(t.talents) })),
   ];
   const activeKey = !treePoints(config.talents).some(Boolean)
     ? NONE_KEY
     : imported && config.talents === imported.talents
       ? 'imported'
-      : (talentPresets.find(t => config.talents === t.talents)?.key ?? '');
+      : imported?.otherTalents && config.talents === imported.otherTalents
+        ? 'imported-other'
+        : (talentPresets.find(t => config.talents === t.talents)?.key ?? '');
 
   return (
     <div class={PRESET_FIELD}>
@@ -227,6 +233,10 @@ export const TalentPresetSelect = component$<
           }
           if (key === 'imported' && imported) {
             onApplyTalents$(imported.talents, 'Imported talents');
+            return;
+          }
+          if (key === 'imported-other' && imported?.otherTalents) {
+            onApplyTalents$(imported.otherTalents, 'Other spec talents');
             return;
           }
           const t = talentPresets.find(x => x.key === key);

@@ -349,6 +349,7 @@ export default component$(() => {
                 key={activeTab.key}
                 config={activeTab.config}
                 imported={activeTab.imported}
+                armoryAsOf={activeTab.armoryAsOf}
                 onChange$={gear => {
                   activeTab.config.gear = plain(gear);
                 }}

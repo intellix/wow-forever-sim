@@ -13,10 +13,10 @@ import {
   type TalentTree,
 } from '~/lib/talents';
 import { spellIconUrl } from '~/lib/wowDb';
-import { ItemDbContext } from '~/lib/workspace';
+import { ItemDbContext, type ImportedBuild } from '~/lib/workspace';
 import type { BuildConfig } from '~/lib/types';
 import { CLASS_NAMES } from '~/lib/types';
-import { specOf, specsOfClass } from '~/lib/specs';
+import { inferSpec, specOf, specsOfClass } from '~/lib/specs';
 import { normalizeRotation, rotationIsEmpty } from '~/lib/rotation';
 import { TalentPresetSelect } from './PresetBar';
 import { PresetSkeleton, TextBar, TextShape } from './SkeletonParts';
@@ -26,7 +26,7 @@ import { useConfirm } from './ConfirmDialog';
 
 interface TalentPanelProps {
   config: BuildConfig;
-  imported: Pick<BuildConfig, 'gear' | 'talents'> | null;
+  imported: ImportedBuild | null;
   onChange$: QRL<(talents: string) => void>;
   /** Simulate as another of the class's specs. */
   onSpec$: QRL<(spec: string) => void>;
@@ -432,7 +432,23 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
             </label>
           )}
           <Pending delay={120} fallback$={() => <PresetSkeleton />}>
-            <TalentPresetSelect config={config} imported={imported} onApplyTalents$={talents => onChange$(talents)} />
+            <TalentPresetSelect
+              config={config}
+              imported={imported}
+              onApplyTalents$={async talents => {
+                await onChange$(talents);
+                // Talents of another spec (the character's other one: Elemental to
+                // Enhancement…) simulate as that spec, its rotation with it.
+                const next = inferSpec(config.classId, talents);
+                if (!next?.supported || next.key === spec?.key) return;
+                if (
+                  !rotationIsEmpty(normalizeRotation(config.rotation)) &&
+                  !(await confirm({ title: `Simulate as ${next.name}?`, message: "Its rotation preset replaces the rules you made.", confirmLabel: `Switch to ${next.name}`, danger: true }))
+                )
+                  return;
+                onSpec$(next.key);
+              }}
+            />
           </Pending>
         </div>
       </div>

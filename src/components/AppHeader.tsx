@@ -11,6 +11,7 @@ import {
   tabDps,
   tabLabel,
   tabTitle,
+  armoryAgeNote,
 } from "~/lib/workspace";
 import { Check, Download, Link, Search, X } from "./icons";
 import { Brand } from "./Brand";
@@ -117,7 +118,7 @@ export const AppHeader = component$<{ placeholder?: "loading" | "fading" | "none
                   ws.activeKey = t.key;
                 }}
                 class={`flex min-w-0 items-center gap-1.5 py-1 pr-1 ${buildIcon(t.config) ? "pl-1" : "pl-3.5"}`}
-                title={`${tabTitle(t)}${buildIcon(t.config)?.name ? ` · ${buildIcon(t.config)!.name}` : ""}`}
+                title={`${tabTitle(t)}${buildIcon(t.config)?.name ? ` · ${buildIcon(t.config)!.name}` : ""}${t.armoryAsOf ? `\n${armoryAgeNote(t.armoryAsOf)}` : ""}`}
               >
                 {/* The build at a glance: its main talent tree's icon. */}
                 {buildIcon(t.config) && (
