@@ -12,6 +12,9 @@ import { itemScore, type StatWeights } from './weights';
 
 // Served by this site at the engine's version (scripts/sync-wowsims.mjs).
 const DB_BASE = `/wowsims/${wowsims.version}`; // core and indexes pre-compressed: src/wowsimsAssets.ts
+// The pieces' contents hash (scripts/split-db.mjs): browsers keep them for good,
+// so asking by it is what gets a changed piece to them.
+const DB_DATA = `?d=${(wowsims as { data?: string }).data ?? ''}`;
 // The wowsims asset host serves an HTML fallback page for icon paths (HTTP 200
 // text/html), so images are loaded from Wowhead's CDN instead. <img> tags are
 // not subject to CORS, so no proxy is needed.
@@ -183,7 +186,7 @@ async function fetchJson<T>(url: string): Promise<T> {
 /** The database with its core loaded; items arrive with loadItems and searchItems. */
 export function getItemDb(): Promise<ItemDb> {
   if (!dbPromise) {
-    dbPromise = fetchJson<CoreDb>(`${DB_BASE}/core.json`).then(core => {
+    dbPromise = fetchJson<CoreDb>(`${DB_BASE}/core.json${DB_DATA}`).then(core => {
       const spellIconsById = new Map(core.spellIcons.map(s => [s.id, { name: s.name, icon: s.icon }]));
       for (const [id, s] of Object.entries(EXTRA_SPELLS)) if (!spellIconsById.has(+id)) spellIconsById.set(+id, s);
       const icons = new Map(core.itemIcons.map(i => [i.id, i.icon]));
@@ -225,7 +228,7 @@ export async function loadItems(ids: Iterable<number>): Promise<boolean> {
     wanted.map(id => {
       let p = itemLoads.get(id);
       if (!p) {
-        p = fetch(`${DB_BASE}/items/${id}.json`)
+        p = fetch(`${DB_BASE}/items/${id}.json${DB_DATA}`)
           // Items wowsims lacks (Forever's own quest rewards, much low-level gear) come from Wowhead.
           .then(res => (res.status === 404 ? fetch(`/api/item/${id}`) : res))
           .then(async res => {
@@ -264,7 +267,7 @@ const typeLoads = new Map<number, Promise<WowItem[]>>();
 function loadItemType(type: number): Promise<WowItem[]> {
   let p = typeLoads.get(type);
   if (!p) {
-    p = Promise.all([getItemDb(), fetchJson<WowItem[]>(`${DB_BASE}/index/${type}.json`)]).then(([db, items]) =>
+    p = Promise.all([getItemDb(), fetchJson<WowItem[]>(`${DB_BASE}/index/${type}.json${DB_DATA}`)]).then(([db, items]) =>
       items.map(item => db.itemsById.get(item.id) ?? keepItem(db, item)),
     );
     p.catch(() => typeLoads.delete(type));

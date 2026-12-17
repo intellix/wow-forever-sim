@@ -57,8 +57,9 @@ mkdirSync(PUBLIC, { recursive: true });
 for (const dir of readdirSync(PUBLIC)) rmSync(path.join(PUBLIC, dir), { recursive: true, force: true });
 mkdirSync(path.join(PUBLIC, version), { recursive: true });
 for (const [name, data] of Object.entries(files)) writeFileSync(path.join(PUBLIC, version, name), data);
-const pieces = splitDb(db, path.join(PUBLIC, version));
-writeFileSync(path.join(ROOT, 'src/data/wowsims.json'), JSON.stringify({ version, ...release }, null, 2) + '\n');
+const { sizes: pieces, hash } = splitDb(db, path.join(PUBLIC, version));
+// `data`: the pieces' hash, which the site asks for them by (src/lib/wowDb.ts).
+writeFileSync(path.join(ROOT, 'src/data/wowsims.json'), JSON.stringify({ version, ...release, data: hash }, null, 2) + '\n');
 
 const mb = n => `${(n / 1e6).toFixed(2)} MB`;
 console.log(`wowsims ${version} (game ${release.gameVersion}) → public/wowsims/${version}/`);

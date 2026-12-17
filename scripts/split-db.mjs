@@ -18,6 +18,7 @@
 // snapshot's database again (from wowsims' repository at its version):
 //   node scripts/split-db.mjs
 
+import { createHash } from 'node:crypto';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -31,9 +32,15 @@ const brotli = buf =>
     params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 22, [constants.BROTLI_PARAM_SIZE_HINT]: buf.length },
   });
 
+// What the pieces hold, hashed as they're written: the site asks for them with
+// it (src/lib/wowDb.ts), so browsers, which keep them for good, get new files
+// when they change, even within one wowsims version (a new field per item…).
+let contents = createHash('sha256');
+
 /** A JSON file stored twice, Brotli and gzip (src/wowsimsAssets.ts picks one). */
 function writeCompressed(file, value) {
   const buf = Buffer.from(JSON.stringify(value));
+  contents.update(buf);
   const br = brotli(buf);
   writeFileSync(`${file}.br`, br);
   const gz = gzipSync(buf, { level: 9 });
@@ -115,8 +122,12 @@ function shown(r, describe) {
   };
 }
 
-/** Writes the pieces into `dir` (the version's folder) and returns their sizes. */
+/**
+ * Writes the pieces into `dir` (the version's folder) and returns their sizes,
+ * and `hash`: a short hash of their contents (wowsims.json's `data`).
+ */
 export function splitDb(db, dir) {
+  contents = createHash('sha256');
   for (const sub of ['index', 'items']) {
     rmSync(path.join(dir, sub), { recursive: true, force: true });
     mkdirSync(path.join(dir, sub), { recursive: true });
@@ -136,6 +147,7 @@ export function splitDb(db, dir) {
     // The engine's row: everything but where it drops.
     const { sources: _, ...sim } = r;
     const json = JSON.stringify({ item, sim });
+    contents.update(json);
     itemBytes += json.length;
     writeFileSync(path.join(dir, 'items', `${r.id}.json`), json);
     // Untyped rows (no slot) are never offered in a search.
@@ -160,7 +172,7 @@ export function splitDb(db, dir) {
       .sort((a, b) => a.name.localeCompare(b.name)),
     buffNames,
   });
-  return { ...sizes, [`items/*.json (${db.items.length}, uncompressed)`]: itemBytes };
+  return { sizes: { ...sizes, [`items/*.json (${db.items.length}, uncompressed)`]: itemBytes }, hash: contents.digest('hex').slice(0, 10) };
 }
 
 /** wowsims' item database at a release tag. */
@@ -177,6 +189,10 @@ export function printSizes(sizes) {
 
 // Run alone: split the current snapshot's database again.
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { version } = JSON.parse(readFileSync(path.join(ROOT, 'src/data/wowsims.json'), 'utf8'));
-  printSizes(splitDb(await fetchDb(version), path.join(ROOT, 'public/wowsims', version)));
+  const file = path.join(ROOT, 'src/data/wowsims.json');
+  const release = JSON.parse(readFileSync(file, 'utf8'));
+  const { sizes, hash } = splitDb(await fetchDb(release.version), path.join(ROOT, 'public/wowsims', release.version));
+  writeFileSync(file, JSON.stringify({ ...release, data: hash }, null, 2) + '\n');
+  printSizes(sizes);
+  console.log(`  data ${hash}`);
 }
