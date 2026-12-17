@@ -207,8 +207,9 @@ const absentItems = new Set<number>();
 
 /**
  * Loads items one by one (equipped, imported, compared gear) into the db,
- * shown and as the engine takes them. Resolves true when any were new; an
- * id the database lacks is remembered as such (isAbsentItem).
+ * shown and as the engine takes them, from the database or else Wowhead
+ * (/api/item). Resolves true when any were new; an id neither has is
+ * remembered as such (isAbsentItem).
  */
 export async function loadItems(ids: Iterable<number>): Promise<boolean> {
   const db = await getItemDb();
@@ -218,6 +219,8 @@ export async function loadItems(ids: Iterable<number>): Promise<boolean> {
       let p = itemLoads.get(id);
       if (!p) {
         p = fetch(`${DB_BASE}/items/${id}.json`)
+          // Items wowsims lacks (Forever's own quest rewards, much low-level gear) come from Wowhead.
+          .then(res => (res.status === 404 ? fetch(`/api/item/${id}`) : res))
           .then(async res => {
             if (res.status === 404) return void absentItems.add(id);
             if (!res.ok) throw new Error(`Item ${id} failed to load (HTTP ${res.status})`);
