@@ -19,7 +19,7 @@ import { CLASS_NAMES } from '~/lib/types';
 import { specOf, specsOfClass } from '~/lib/specs';
 import { normalizeRotation, rotationIsEmpty } from '~/lib/rotation';
 import { TalentPresetSelect } from './PresetBar';
-import { PresetSkeleton, TalentsSkeleton } from './Skeletons';
+import { PresetSkeleton, TextBar, TextShape } from './SkeletonParts';
 import { wowheadUrl } from '~/lib/wowhead';
 import { ExternalLink } from './icons';
 import { useConfirm } from './ConfirmDialog';
@@ -40,6 +40,34 @@ const CELL = 50; // px per grid cell (three trees still fit side by side in the 
 const GAP = 8; // grid gap, must match the grid's gap below
 const PADDING = 10; // grid padding, must match the grid's padding below
 const ICON = 42; // talent icon size
+
+// The panel's layout, shared with TalentsSkeleton so the two stay the same shape.
+const HEAD = 'mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2';
+const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-400';
+const SUBTITLE = 'mt-0.5 text-xs text-slate-500';
+const CONTROLS = 'flex flex-wrap items-center justify-end gap-2';
+const TREES = 'grid grid-cols-1 gap-4 xl:grid-cols-3';
+const PANE = 'flex flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900';
+const PANE_HEAD = 'flex h-9 shrink-0 items-center justify-between border-b border-slate-700 bg-slate-800/80 px-3';
+const PANE_HEAD_TEXT = 'text-xs font-semibold uppercase tracking-wide';
+// A tree's body and its grid of talents.
+const bodyStyle = (rows: number) => ({ minHeight: `${rows * CELL + 20}px` });
+const gridStyle = (rows: number, cols: number) => ({
+  gridTemplateColumns: `repeat(${cols}, ${CELL}px)`,
+  gridTemplateRows: `repeat(${rows}, ${CELL}px)`,
+  gap: `${GAP}px`,
+  padding: `${PADDING}px`,
+});
+// How to learn talents, after the points spent: by mouse, or by touch.
+const HOW_TO = (
+  <>
+    <span class="pointer-coarse:hidden"> · shift-click max, right-click unlearn</span>
+    <span class="hidden pointer-coarse:inline"> · tap a talent to learn it</span>
+  </>
+);
+// Every classic tree is 7 tiers of 4 columns.
+const TREE_ROWS = 7;
+const TREE_COLS = 4;
 
 // Top-left corner of a cell in SVG space — same layout as the grid.
 function cellOrigin(rowIdx: number, colIdx: number) {
@@ -290,15 +318,15 @@ const TreePane = component$<{
   };
 
   return (
-    <div class="flex flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900">
-      <div class="flex h-9 shrink-0 items-center justify-between border-b border-slate-700 bg-slate-800/80 px-3">
-        <span class="text-xs font-semibold uppercase tracking-wide text-slate-200">{tree.name}</span>
+    <div data-sk="talents-tree" class={PANE}>
+      <div class={PANE_HEAD}>
+        <span class={`${PANE_HEAD_TEXT} text-slate-200`}>{tree.name}</span>
         <span class={`text-xs tabular-nums ${spent > 0 ? 'text-amber-300' : 'text-slate-500'}`}>{spent} pts</span>
       </div>
       <div
         class="relative bg-slate-950"
         style={{
-          minHeight: `${rows * CELL + 20}px`,
+          ...bodyStyle(rows),
           backgroundImage: tree.backgroundUrl ? `url('${tree.backgroundUrl}')` : undefined,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
@@ -307,12 +335,7 @@ const TreePane = component$<{
         <div class="absolute inset-0 bg-slate-950/40" />
         <div
           class="relative mx-auto grid w-fit"
-          style={{
-            gridTemplateColumns: `repeat(${cols}, ${CELL}px)`,
-            gridTemplateRows: `repeat(${rows}, ${CELL}px)`,
-            gap: `${GAP}px`,
-            padding: `${PADDING}px`,
-          }}
+          style={gridStyle(rows, cols)}
         >
           <PrereqArrows tree={tree} ranks={ranks} />
           {tree.talents.map((talent, talentIdx) => (
@@ -357,16 +380,15 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
 
   return (
     <div>
-      <div class="mb-3 flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class={HEAD} data-sk="talents-head">
         <div>
-          <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-400">Talents</h3>
-          <div class="mt-0.5 text-xs text-slate-500">
+          <h3 class={TITLE}>Talents</h3>
+          <div class={SUBTITLE}>
             {total} / 51 points
-            <span class="pointer-coarse:hidden"> · shift-click max, right-click unlearn</span>
-            <span class="hidden pointer-coarse:inline"> · tap a talent to learn it</span>
+            {HOW_TO}
           </div>
         </div>
-        <div class="flex flex-wrap items-center justify-end gap-2">
+        <div class={CONTROLS}>
           {onClass$ && (
             <label class="flex items-center gap-2 text-xs text-slate-400">
               Class
@@ -414,7 +436,7 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
           </Pending>
         </div>
       </div>
-      <div class="grid grid-cols-1 gap-4 xl:grid-cols-3">
+      <div class={TREES}>
         {loaded.map((tree, treeIdx) => (
           <TreePane
             key={tree.name}
@@ -441,3 +463,50 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
     </div>
   );
 });
+
+/** TalentPanel while its trees load: its header, and three empty trees of the same size. */
+export const TalentsSkeleton = () => (
+  <div>
+    <div class={HEAD} data-sk="talents-head">
+      <div>
+        <h3 class={TITLE}>
+          <TextBar class="w-20" />
+        </h3>
+        <div class={SUBTITLE}>
+          <TextShape>
+            51 / 51 points
+            {HOW_TO}
+          </TextShape>
+        </div>
+      </div>
+      <div class={CONTROLS}>
+        <PresetSkeleton />
+      </div>
+    </div>
+    <div class={TREES}>
+      {[0, 1, 2].map(t => (
+        <div key={t} data-sk="talents-tree" class={PANE}>
+          <div class={PANE_HEAD}>
+            <span class={PANE_HEAD_TEXT}>
+              <TextBar class="w-20" />
+            </span>
+            <span class={PANE_HEAD_TEXT}>
+              <TextBar class="w-10" />
+            </span>
+          </div>
+          <div class="relative bg-slate-950" style={bodyStyle(TREE_ROWS)}>
+            <div class="relative mx-auto grid w-fit" style={gridStyle(TREE_ROWS, TREE_COLS)}>
+              {Array.from({ length: TREE_ROWS * TREE_COLS }, (_, i) => (
+                <span
+                  key={i}
+                  class={`m-auto animate-pulse rounded-md bg-slate-700/50 ${(i * 7 + t) % 3 === 0 ? 'opacity-0' : ''}`}
+                  style={{ width: `${ICON}px`, height: `${ICON}px` }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  </div>
+);

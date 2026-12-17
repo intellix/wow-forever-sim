@@ -6,7 +6,7 @@ import { SLOTS, type BuildConfig, type GearEntry } from '~/lib/types';
 import { buildIcon, classCrest, treeIconForName, treePoints } from '~/lib/specs';
 import { gearExists, itemIconUrl, spellIconUrl } from '~/lib/wowDb';
 import { ItemDbContext, characterDisplayName } from '~/lib/workspace';
-import { PresetMenu, type MenuOption } from './PresetMenu';
+import { PresetMenu, type MenuOption, PRESET_FIELD, PRESET_LABEL } from './PresetMenu';
 
 // Each menu's "None": no gear, no talents (no preset can have this key).
 const NONE_KEY = '__none__';
@@ -133,13 +133,13 @@ export const GearPresetSelect = component$<
       : (presets.find(p => matchState(p.items) === 'full')?.key ?? players.map(playerKey).find(k => playerGear.has(k) && matchState(playerGear.get(k)!) === 'full') ?? '');
 
   return (
-    <div class="flex items-center gap-2">
+    <div class={PRESET_FIELD}>
       {(fetching.value || failed.value) && (
         <span class={`max-w-56 truncate text-[11px] ${failed.value ? 'text-rose-300' : 'text-slate-400'}`} title={failed.value ?? undefined}>
           {fetching.value ? `Fetching ${fetching.value}'s gear…` : failed.value}
         </span>
       )}
-      <span class="text-xs text-slate-400">Preset</span>
+      <span class={PRESET_LABEL}>Preset</span>
       <PresetMenu
         title="Gear preset: replaces the gear only"
         options={options.map(o => ({ ...o, label: o.key === activeKey && o.group ? `${o.group} · ${o.label}` : o.label }))}
@@ -214,8 +214,8 @@ export const TalentPresetSelect = component$<
       : (talentPresets.find(t => config.talents === t.talents)?.key ?? '');
 
   return (
-    <div class="flex items-center gap-2">
-      <span class="text-xs text-slate-400">Preset</span>
+    <div class={PRESET_FIELD}>
+      <span class={PRESET_LABEL}>Preset</span>
       <PresetMenu
         title="Talent preset: replaces the talents only"
         options={options}

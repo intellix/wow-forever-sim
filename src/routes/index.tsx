@@ -38,14 +38,15 @@ import { ConfirmDialog, useConfirmProvider } from '~/components/ConfirmDialog';
 import { GuildLookup } from '~/components/GuildLookup';
 import Logo from '~/media/logo.png?jsx';
 import { SiteFooter } from '~/components/SiteFooter';
-import { TalentPanel } from '~/components/TalentPanel';
+import { TalentPanel, TalentsSkeleton } from '~/components/TalentPanel';
 import { SimulationPanel } from '~/components/SimulationPanel';
-import { RotationBuilder } from '~/components/RotationBuilder';
+import { RotationBuilder, RotationSkeleton } from '~/components/RotationBuilder';
 import { SettingsPanel } from '~/components/SettingsPanel';
-import { Timeline } from '~/components/Timeline';
+import { TIMELINE_HEAD, TIMELINE_TITLE, Timeline } from '~/components/Timeline';
 import { ImportDialog } from '~/components/ImportDialog';
 import { CommandPalette } from '~/components/CommandPalette';
-import { PageSkeleton, RotationSkeleton, TalentsSkeleton } from '~/components/Skeletons';
+import { PageSkeleton } from '~/components/Skeletons';
+import { SkeletonToggle } from '~/components/SkeletonToggle';
 import { Clock, Download } from '~/components/icons';
 import { FightResults } from '~/components/results/FightResults';
 
@@ -127,6 +128,21 @@ export default component$(() => {
   // True while a link's characters (or a shared build) are still on their
   // way: the planner's skeleton shows meanwhile, never the homepage.
   const linking = useSignal(links.length > 0);
+  // Skeleton to content: for a moment both are drawn, the skeleton fading out
+  // under the content fading in, so there's never an empty frame between them.
+  // True while the skeleton shows (it does at first), and briefly after.
+  const crossfade = useSignal(true);
+  // eslint-disable-next-line qwik/no-use-visible-task -- the swap happens in the browser
+  useVisibleTask$(({ track, cleanup }) => {
+    const skeleton = track(() => !ws.restored || (linking.value && !activeTabOf(ws)));
+    if (skeleton) {
+      crossfade.value = true;
+      return;
+    }
+    if (!crossfade.value) return;
+    const done = setTimeout(() => (crossfade.value = false), 250);
+    cleanup(() => clearTimeout(done));
+  });
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage and Armory imports run in the browser
   useVisibleTask$(
     async () => {
@@ -248,18 +264,20 @@ export default component$(() => {
 
   return (
     <div class="min-h-screen bg-slate-900 text-slate-100">
-      <AppHeader />
+      <AppHeader crossfade={crossfade.value} />
 
       {/* Until this browser's tabs are known, the server sends both the homepage
           and the planner's skeleton, and a script in the head shows the right
           one before anything paints (src/lib/layoutMemory.ts): so the homepage
-          is there at once, and stays the same element once the tabs are known. */}
+          is there at once, and stays the same element once the tabs are known.
+          A page naming characters is the planner whatever the browser has (even
+          without JavaScript): only its skeleton is sent. */}
       {(!ws.restored || (linking.value && !activeTab)) && (
-        <div class={ws.restored ? '' : 'gf-if-planner'}>
+        <div class={ws.restored || linking.value ? '' : 'gf-if-planner'}>
           <PageSkeleton />
         </div>
       )}
-      {(!ws.restored || (!activeTab && !linking.value)) && (
+      {!linking.value && (!ws.restored || !activeTab) && (
         /* Nothing open yet: what this is, then import or start from a class. */
         <div class={`mx-auto max-w-5xl px-4 py-5 sm:py-6 ${ws.restored ? '' : 'gf-if-home'}`}>
           {/* Stacked on a phone; side by side on a wide screen, to leave room for all the classes. */}
@@ -296,10 +314,19 @@ export default component$(() => {
         </div>
       )}
       {ws.restored && activeTab && (
-        <main class="mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in lg:grid-cols-[minmax(0,1fr)_380px]">
+        // Relative for what's drawn at <main>'s place: the skeleton it fades in
+        // over, and in development the skeleton view (SkeletonToggle).
+        <div class="relative">
+        {crossfade.value && (
+          <div class="pointer-events-none absolute inset-x-0 top-0 motion-safe:animate-fade-out motion-reduce:hidden" aria-hidden="true">
+            <PageSkeleton />
+          </div>
+        )}
+        {/* Relative, so it's drawn over the skeleton above. */}
+        <main class="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Left column: build editing */}
           <div class="space-y-6">
-            <section data-scroll-anchor="gear" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="gear" data-sk="gear" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               {/* Keyed by tab: their preset lists track the tab's own config store. */}
               <GearPanel
                 key={activeTab.key}
@@ -311,7 +338,7 @@ export default component$(() => {
               />
             </section>
 
-            <section data-scroll-anchor="talents" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="talents" data-sk="talents" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <Pending delay={120} fallback$={() => <TalentsSkeleton />}>
               <TalentPanel
                 key={activeTab.key}
@@ -342,7 +369,7 @@ export default component$(() => {
             </section>
 
             {/* Rules with conditions need the wide column */}
-            <section data-scroll-anchor="rotation" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="rotation" data-sk="rotation" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <Pending delay={120} fallback$={() => <RotationSkeleton />}>
               <RotationBuilder
                 config={activeTab.config}
@@ -363,7 +390,7 @@ export default component$(() => {
           <div class="space-y-6">
             <SimulationPanel />
 
-            <section data-scroll-anchor="settings" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+            <section data-scroll-anchor="settings" data-sk="settings" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
               <SettingsPanel
                 settings={simSettingsOf(activeTab.config)}
                 spec={specOf(activeTab.config)}
@@ -382,10 +409,10 @@ export default component$(() => {
               />
             </section>
 
-            <section data-scroll-anchor="timeline" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
-              <div class="mb-3 flex items-center gap-2">
+            <section data-scroll-anchor="timeline" data-sk="timeline" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
+              <div class={TIMELINE_HEAD} data-sk="timeline-head">
                 <Clock class="h-4 w-4 text-sky-400" />
-                <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Progress timeline</h3>
+                <h3 class={TIMELINE_TITLE}>Progress timeline</h3>
               </div>
               <Timeline
                 runs={activeTab.runs}
@@ -415,6 +442,8 @@ export default component$(() => {
             </div>
           )}
         </main>
+        {import.meta.env.DEV && <SkeletonToggle />}
+        </div>
       )}
 
       {ws.showPalette && <CommandPalette />}

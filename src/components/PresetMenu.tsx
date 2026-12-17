@@ -22,6 +22,12 @@ export interface MenuOption {
   trigger?: string;
 }
 
+// A section header's preset picker: a "Preset" label, then the menu's trigger.
+// Shared with PresetSkeleton (SkeletonParts.tsx), so the two are the same shape.
+export const PRESET_FIELD = 'flex items-center gap-2';
+export const PRESET_LABEL = 'text-xs text-slate-400';
+export const HEADER_TRIGGER = 'flex max-w-64 items-center gap-2 rounded-lg border bg-slate-800 py-1 pl-1.5 pr-2 text-xs';
+
 export const PresetMenu = component$<{
   /** What the menu picks, for its tooltip. */
   title: string;
@@ -65,7 +71,7 @@ export const PresetMenu = component$<{
       ? 'rounded-sm border border-dashed border-slate-600 bg-slate-900 py-0.5 pl-2 pr-1.5 text-xs text-slate-400 hover:border-sky-500 hover:text-sky-300'
       : variant === 'field'
         ? `mt-1 w-full rounded-lg border bg-slate-900 py-1 pl-1.5 pr-2 text-xs text-slate-100 hover:border-slate-500 ${open.value ? 'border-sky-500' : 'border-slate-700'}`
-        : `max-w-64 rounded-lg border bg-slate-800 py-1 pl-1.5 pr-2 text-xs text-slate-100 hover:border-slate-500 ${open.value ? 'border-sky-500' : 'border-slate-600'}`;
+        : `${HEADER_TRIGGER} text-slate-100 hover:border-slate-500 ${open.value ? 'border-sky-500' : 'border-slate-600'}`;
   const panel = variant === 'header' ? 'right-0 w-80' : variant === 'field' ? 'left-0 w-full min-w-64' : 'left-0 w-72';
 
   return (

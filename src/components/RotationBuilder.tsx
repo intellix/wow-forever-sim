@@ -42,6 +42,7 @@ import type { SimResult } from '~/lib/simEngine';
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, RotateCcw, Route, Trash2, X } from './icons';
 import { readCollapsed, writeCollapsed } from '~/lib/collapsed';
 import { useConfirm } from './ConfirmDialog';
+import { Bar, PresetSkeleton, TextBar, TextShape } from './SkeletonParts';
 
 interface Props {
   config: BuildConfig;
@@ -221,6 +222,28 @@ const NONE_KEY = '__none__';
 
 // Bigger to tap on a phone.
 const ICON_BTN = 'rounded-sm p-1.5 text-slate-500 hover:bg-slate-800 sm:p-1';
+
+// The builder's layout, shared with RotationSkeleton so the two stay the same shape.
+const HEAD = 'flex flex-wrap items-center justify-between gap-2';
+const HEAD_START = 'flex items-center gap-2';
+const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-300';
+const COUNT = 'text-[11px] text-slate-500';
+const INTRO = 'text-[11px] leading-relaxed text-slate-500';
+const RULE = 'rounded-lg border border-slate-700/70 bg-slate-900/60 px-2.5 py-2';
+// On a phone the controls take their own line under the rule, so its text keeps the width.
+const RULE_LINE = 'flex flex-wrap items-start gap-x-2 gap-y-1 sm:flex-nowrap';
+const RULE_NUMBER = 'mt-1 w-4 shrink-0 text-right text-[11px] tabular-nums text-slate-500';
+const RULE_TITLE = 'flex min-h-6 items-center gap-1.5';
+const RULE_WHEN = 'text-[11px] leading-relaxed text-slate-400';
+const RULE_CONTROLS = 'flex w-full shrink-0 items-start justify-end gap-2 sm:w-auto';
+const RULE_BUTTONS = 'flex shrink-0 items-center gap-0.5';
+// The gap above each rule, where a rule can be added.
+const INSERT_POINT = 'relative h-1.5';
+const INTRO_TEXT = (
+  <>
+    At every moment, the sim casts the <span class="text-slate-300">first rule from the top</span> that's ready and whose condition is met.
+  </>
+);
 const CHIP = 'rounded-sm bg-slate-800 px-1.5 py-1 text-[11px] text-slate-300';
 
 // ---------------------------------------------------------------------------
@@ -561,10 +584,9 @@ const RuleRow = component$<{
   const group = kind === 'groupReference' ? groups?.find(g => g.name === actionBody(rule.action).groupName) : undefined;
 
   return (
-    <div class={`group/rule rounded-lg border border-slate-700/70 bg-slate-900/60 px-2.5 py-2 ${unavailable ? 'opacity-60' : ''}`}>
-      {/* On a phone the controls take their own line under the rule, so its text keeps the width. */}
-      <div class="flex flex-wrap items-start gap-x-2 gap-y-1 sm:flex-nowrap">
-        <span class="mt-1 w-4 shrink-0 text-right text-[11px] tabular-nums text-slate-500" title="Priority: checked top to bottom">
+    <div data-sk="rotation-rule" class={`group/rule ${RULE} ${unavailable ? 'opacity-60' : ''}`}>
+      <div class={RULE_LINE}>
+        <span class={RULE_NUMBER} title="Priority: checked top to bottom">
           {index + 1}
         </span>
         {iconUrl ? (
@@ -573,7 +595,7 @@ const RuleRow = component$<{
           <span class="h-6 w-6 shrink-0 rounded-sm border border-dashed border-slate-700" />
         )}
         <div class="min-w-0 flex-1">
-          <div class="flex min-h-6 items-center gap-1.5">
+          <div class={RULE_TITLE}>
             {/* The spell's name is its picker. */}
             {editable ? (
               <ActionPicker
@@ -634,7 +656,7 @@ const RuleRow = component$<{
             </ol>
           )}
         </div>
-        <div class="flex w-full shrink-0 items-start justify-end gap-2 sm:w-auto">
+        <div class={RULE_CONTROLS}>
           {/* How often it actually fired in the last simulation. */}
           {casts && (
             <span
@@ -648,7 +670,7 @@ const RuleRow = component$<{
           <div class="mt-0.5 flex w-12 shrink-0 justify-end">
             {editable && <RankChip value={ref} onChange$={next => onChange$({ ...rule, action: castAction(next) })} />}
           </div>
-          <div class="flex shrink-0 items-center gap-0.5">
+          <div class={RULE_BUTTONS}>
             <button onClick$={() => onMove$(-1)} disabled={!canMoveUp} class={`${ICON_BTN} hover:text-slate-200 disabled:opacity-25`} title="Move up">
               <ChevronUp class="h-3.5 w-3.5" />
             </button>
@@ -699,7 +721,7 @@ const starterSpell = (lists: PickLists | null, rot: Rotation): number | undefine
 const InsertPoint = ({ index, onInsert$ }: { index: number; onInsert$: QRL<(at: number) => void> }) => {
   const label = index === 0 ? 'Add a rule at the top' : `Add a rule above rule ${index + 1}`;
   return (
-    <div class="relative h-1.5">
+    <div class={INSERT_POINT}>
       <button
         onClick$={() => onInsert$(index)}
         class="absolute inset-x-0 -inset-y-1.5 z-10 flex items-center justify-center opacity-0 transition-opacity hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-70"
@@ -801,10 +823,10 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
 
   return (
     <div class="space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+      <div class={HEAD} data-sk="rotation-head">
+        <div class={HEAD_START}>
           <Route class="h-4 w-4 text-sky-400" />
-          <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">
+          <h3 class={TITLE}>
             <button
               onClick$={() => {
                 collapsed.value = !collapsed.value;
@@ -818,7 +840,7 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
               <ChevronDown class={`h-4 w-4 text-slate-500 transition-transform ${collapsed.value ? '-rotate-90' : ''}`} />
             </button>
           </h3>
-          <span class="text-[11px] text-slate-500">
+          <span class={COUNT}>
             {rot.priority.length} rules · {rot.prepull.length} prepull
           </span>
           {customized && !none && (
@@ -871,8 +893,8 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
           {!customized && preset.value.error && (
             <p class="text-xs text-rose-400">Could not load the {currentKey} preset: {preset.value.error}</p>
           )}
-          <p class="text-[11px] leading-relaxed text-slate-500">
-            At every moment, the sim casts the <span class="text-slate-300">first rule from the top</span> that's ready and whose condition is met.
+          <p class={INTRO} data-sk="rotation-intro">
+            {INTRO_TEXT}
             {result?.actions ? ' The numbers on the right are casts per fight in your last simulation.' : ''}
           </p>
 
@@ -1029,3 +1051,60 @@ export const RotationBuilder = component$<Props>(({ config, onChange$, onPreset$
     </div>
   );
 });
+
+/**
+ * RotationBuilder while it loads: its header, the same introduction (so it
+ * wraps the same), and rules shaped like real ones. How many rules there are
+ * isn't known yet; the page skeleton's card keeps the height it had last time.
+ */
+export const RotationSkeleton = () => (
+  <div class="space-y-3">
+    <div class={HEAD} data-sk="rotation-head">
+      <div class={HEAD_START}>
+        <Bar class="h-4 w-4" />
+        <h3 class={TITLE}>
+          <TextBar class="w-24" />
+        </h3>
+        <span class={COUNT}>
+          <TextBar class="w-24" />
+        </span>
+      </div>
+      <PresetSkeleton label={false} />
+    </div>
+    <p class={INTRO} data-sk="rotation-intro">
+      <TextShape>{INTRO_TEXT}</TextShape>
+    </p>
+    <div>
+      {Array.from({ length: 8 }, (_, i) => (
+        <Fragment key={i}>
+          <div class={INSERT_POINT} />
+          <div data-sk="rotation-rule" class={RULE}>
+            <div class={RULE_LINE}>
+              <span class={RULE_NUMBER}>
+                <TextBar class="w-2" />
+              </span>
+              <Bar class="h-6 w-6 shrink-0" />
+              <div class="min-w-0 flex-1">
+                <div class={RULE_TITLE}>
+                  <TextBar class={`text-xs ${i % 3 ? 'w-28' : 'w-36'}`} />
+                </div>
+                <div class={RULE_WHEN}>
+                  <TextBar class={i % 2 ? 'w-56' : 'w-40'} />
+                </div>
+              </div>
+              <div class={RULE_CONTROLS}>
+                <div class={RULE_BUTTONS}>
+                  {[0, 1, 2, 3].map(b => (
+                    <span key={b} class={ICON_BTN}>
+                      <span class="block h-3.5 w-3.5" />
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  </div>
+);

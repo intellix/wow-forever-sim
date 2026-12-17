@@ -1,6 +1,25 @@
 import { component$, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
 import type { SimRunSummary } from '~/lib/types';
 import { encounterKey, encounterLabel, previousComparable, runChanges } from '~/lib/runs';
+import { Bar, TextBar, TextShape } from './SkeletonParts';
+
+// The timeline's layout, shared with TimelineSkeleton so the two stay the same shape.
+export const TIMELINE_HEAD = 'mb-3 flex items-center gap-2';
+export const TIMELINE_TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-300';
+const LIST = 'relative space-y-3 border-l border-slate-700 pl-6';
+const DOT = 'absolute left-[-31px] top-2 h-3 w-3 rounded-full border-2';
+const PENDING_CARD = 'rounded-lg border border-dashed border-slate-700 bg-slate-800/30 p-3';
+const CARD_TOP = 'flex items-baseline justify-between gap-4';
+const CARD_TITLE = 'truncate text-sm font-medium text-slate-100';
+const CARD_SUB = 'text-xs text-slate-400';
+const CARD_DPS = 'text-lg font-bold';
+const CARD_NOTE = 'mt-1 text-[11px] text-slate-500';
+const CARD_BUTTONS = 'mt-2 flex gap-2 text-xs';
+const CARD_BUTTON = 'rounded-sm px-2 py-1';
+// A first visit's card says the same every time.
+const PENDING_SUB = 'The setup as imported · not simulated yet';
+const PENDING_NOTE = 'Simulate before changing anything to give it a DPS.';
+const RESTORE = 'Restore this setup';
 
 interface TimelineProps {
   runs: SimRunSummary[];
@@ -47,7 +66,7 @@ export const Timeline = component$<TimelineProps>(({ runs, activeRunId, onSelect
   const mixed = range.size > 1;
 
   return (
-    <ol class="relative space-y-3 border-l border-slate-700 pl-6">
+    <ol class={LIST}>
       {/* Newest first: the baseline sits at the bottom, changes stack upward. */}
       {runs.map((_, j) => runs.length - 1 - j).map(index => {
         const run = runs[index];
@@ -55,20 +74,20 @@ export const Timeline = component$<TimelineProps>(({ runs, activeRunId, onSelect
           // The imported setup, not simulated yet: there to restore (undo
           // every change), and filled in by simulating it unchanged.
           return (
-            <li key={run.id} class="relative">
-              <span class="absolute left-[-31px] top-2 h-3 w-3 rounded-full border-2 border-dashed border-slate-400 bg-slate-800" />
-              <div class="rounded-lg border border-dashed border-slate-700 bg-slate-800/30 p-3">
-                <div class="flex items-baseline justify-between gap-4">
+            <li key={run.id} class="relative" data-sk="timeline-run">
+              <span class={`${DOT} border-dashed border-slate-400 bg-slate-800`} />
+              <div class={PENDING_CARD}>
+                <div class={CARD_TOP}>
                   <div class="min-w-0">
-                    <div class="truncate text-sm font-medium text-slate-100">{run.label}</div>
-                    <div class="text-xs text-slate-400">The setup as imported · not simulated yet</div>
+                    <div class={CARD_TITLE}>{run.label}</div>
+                    <div class={CARD_SUB}>{PENDING_SUB}</div>
                   </div>
-                  <div class="text-lg font-bold text-slate-500">—</div>
+                  <div class={`${CARD_DPS} text-slate-500`}>—</div>
                 </div>
-                <p class="mt-1 text-[11px] text-slate-500">Simulate before changing anything to give it a DPS.</p>
-                <div class="mt-2 flex gap-2 text-xs">
-                  <button onClick$={() => onRestore$(run)} class="rounded-sm bg-slate-700 px-2 py-1 text-slate-200 hover:bg-slate-600" title="Undo every change since the import">
-                    Restore this setup
+                <p class={CARD_NOTE}>{PENDING_NOTE}</p>
+                <div class={CARD_BUTTONS}>
+                  <button onClick$={() => onRestore$(run)} class={`${CARD_BUTTON} bg-slate-700 text-slate-200 hover:bg-slate-600`} title="Undo every change since the import">
+                    {RESTORE}
                   </button>
                 </div>
               </div>
@@ -171,3 +190,41 @@ export const Timeline = component$<TimelineProps>(({ runs, activeRunId, onSelect
     </ol>
   );
 });
+
+/** The timeline section while the page loads: its header, and a first visit's one card (the imported setup, not simulated yet). */
+export const TimelineSkeleton = () => (
+  <>
+    <div class={TIMELINE_HEAD} data-sk="timeline-head">
+      <Bar class="h-4 w-4" />
+      <h3 class={TIMELINE_TITLE}>
+        <TextBar class="w-36" />
+      </h3>
+    </div>
+    <ol class={LIST}>
+      <li class="relative" data-sk="timeline-run">
+        <span class={`${DOT} border-slate-700 bg-slate-800`} />
+        <div class={PENDING_CARD}>
+          <div class={CARD_TOP}>
+            <div class="min-w-0">
+              <div class={CARD_TITLE}>
+                <TextShape>Baseline</TextShape>
+              </div>
+              <div class={CARD_SUB}>
+                <TextShape>{PENDING_SUB}</TextShape>
+              </div>
+            </div>
+            <div class={CARD_DPS}>
+              <TextShape>—</TextShape>
+            </div>
+          </div>
+          <p class={CARD_NOTE}>
+            <TextShape>{PENDING_NOTE}</TextShape>
+          </p>
+          <div class={CARD_BUTTONS}>
+            <span class={`${CARD_BUTTON} animate-pulse bg-slate-700/50 text-transparent`}>{RESTORE}</span>
+          </div>
+        </div>
+      </li>
+    </ol>
+  </>
+);

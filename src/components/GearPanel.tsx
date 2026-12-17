@@ -9,7 +9,7 @@ import { ItemTooltip } from './ItemTooltip';
 import { ItemPicker } from './ItemPicker';
 import { RotateCcw } from './icons';
 import { GearPresetSelect } from './PresetBar';
-import { PresetSkeleton } from './Skeletons';
+import { Bar, PresetSkeleton, TextBar } from './SkeletonParts';
 
 interface GearPanelProps {
   config: BuildConfig;
@@ -30,6 +30,16 @@ interface EnchantOption {
 const ENCHANTABLE = new Set([0, 1, 2, 3, 4, 5, 6, 8, 9, 14, 15, 16]);
 // First slot of each gear group after armor: rings, trinkets, weapons.
 const GROUP_STARTS = new Set([10, 12, 14]);
+
+// The panel's layout, shared with GearSkeleton so the two stay the same shape.
+const HEAD = 'mb-3 flex min-h-9 items-center justify-between gap-4';
+const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-400';
+const GRID = 'grid grid-cols-1 gap-x-6 sm:grid-cols-2';
+const RULE = 'my-2.5 h-px bg-slate-700/25 sm:col-span-2';
+const ROW = 'relative flex items-center gap-3 rounded-lg px-2 py-1.5';
+const LABEL_LINE = 'text-[10px] font-semibold uppercase leading-tight tracking-wide text-slate-500';
+const NAME_LINE = 'flex min-w-0 items-center text-sm leading-tight';
+const ENCHANT_LINE = 'mt-0.5 flex h-4 min-w-0 items-center text-xs leading-tight';
 
 // What an enchant gives, as the chips name it: its stats (Spell Power and
 // Armor merged as displayed), or "Special effect" for a proc like Crusader.
@@ -159,7 +169,8 @@ const GearSlot = component$<{
 
   return (
     <div
-      class={`group/slot relative flex items-center gap-3 rounded-lg px-2 py-1.5 transition-[background-color,opacity,box-shadow] hover:bg-slate-800/60 ${
+      data-sk="gear-slot"
+      class={`group/slot ${ROW} transition-[background-color,opacity,box-shadow] hover:bg-slate-800/60 ${
         highlight ? (highlight.amount > 0 ? 'bg-amber-400/10 ring-1 ring-amber-400/50' : 'opacity-35') : ''
       }`}
     >
@@ -193,7 +204,7 @@ const GearSlot = component$<{
       </button>
 
       <div class="min-w-0 flex-1">
-        <div class="text-[10px] font-semibold uppercase leading-tight tracking-wide text-slate-500">
+        <div class={LABEL_LINE}>
           {label}
           {change && (
             <span class="ml-1.5 font-medium normal-case tracking-normal text-amber-300/90" title={`Imported: ${importedLabel}`}>
@@ -201,7 +212,7 @@ const GearSlot = component$<{
             </span>
           )}
         </div>
-        <div class="flex min-w-0 items-center text-sm leading-tight">
+        <div class={NAME_LINE}>
           {item ? (
             <ItemTooltip item={item} side="left">
               <button
@@ -224,7 +235,7 @@ const GearSlot = component$<{
           {item && <WowheadLink href={wowheadUrl('item', item.id)} name={item.name} class="ml-0.5 py-0 opacity-0 focus:opacity-100 group-hover/slot:opacity-100 pointer-coarse:opacity-100" />}
         </div>
         {/* Enchant line: click to open the picker, like a second edit affordance. */}
-        <div class="mt-0.5 flex h-4 min-w-0 items-center text-xs leading-tight">
+        <div class={ENCHANT_LINE}>
           {enchant ? (
             <ItemTooltip item={null} enchant={enchant} side="left">
               <button
@@ -332,8 +343,8 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
 
   return (
     <div class="relative">
-      <div class="mb-3 flex min-h-9 items-center justify-between gap-4">
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-400">
+      <div class={HEAD} data-sk="gear-head">
+        <h3 class={TITLE}>
           Gear {className && <span class="font-normal normal-case text-slate-500">· {className}</span>}
           {changed > 0 && (
             <span class="ml-2 font-normal normal-case tracking-normal text-amber-300/90" title="Slots that differ from the imported gear; hover one to revert it">
@@ -345,7 +356,7 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
           <GearPresetSelect config={config} imported={imported} onApplyGear$={items => onChange$(items)} />
         </Pending>
       </div>
-      <div class="grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+      <div class={GRID}>
         {SLOTS.map((slot, i) => {
           const entry = config.gear[i] ?? null;
           const item = db.value && entry ? (db.value.itemsById.get(entry.id) ?? null) : null;
@@ -354,7 +365,7 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
             <Fragment key={slot}>
               {/* A faint full-width rule starts each group (rings, trinkets,
                   weapons), spanning both columns so rows stay aligned. */}
-              {GROUP_STARTS.has(i) && <div class="my-2.5 h-px bg-slate-700/25 sm:col-span-2" />}
+              {GROUP_STARTS.has(i) && <div class={RULE} />}
               <div class="relative">
                 <GearSlot
                   slotIndex={i}
@@ -388,3 +399,34 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
     </div>
   );
 });
+
+/** GearPanel while it loads: its header, and every slot as a row of the same lines. */
+export const GearSkeleton = () => (
+  <div class="relative">
+    <div class={HEAD} data-sk="gear-head">
+      <h3 class={TITLE}>
+        <TextBar class="w-28" />
+      </h3>
+      <PresetSkeleton />
+    </div>
+    <div class={GRID}>
+      {SLOTS.map((slot, i) => (
+        <Fragment key={slot}>
+          {GROUP_STARTS.has(i) && <div class={RULE} />}
+          <div data-sk="gear-slot" class={ROW}>
+            <Bar class="h-12 w-12 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class={LABEL_LINE}>
+                <TextBar class="w-14" />
+              </div>
+              <div class={NAME_LINE}>
+                <TextBar class="w-40" />
+              </div>
+              <div class={ENCHANT_LINE}>{ENCHANTABLE.has(i) && <TextBar class="w-28" />}</div>
+            </div>
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  </div>
+);

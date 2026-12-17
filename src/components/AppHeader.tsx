@@ -1,4 +1,5 @@
 import { component$, useContext, useSignal } from "@qwik.dev/core";
+import { useLocation } from "@qwik.dev/router";
 import { copyShareLink } from "~/lib/localStore";
 import { beforeSwitch } from "~/lib/scrollAnchor";
 import { buildIcon } from "~/lib/specs";
@@ -17,8 +18,11 @@ import { useConfirm } from "./ConfirmDialog";
 
 // Brand, search and Share on top; the open-character tabs on their own row
 // below. Sticky: both stay in view as the page scrolls.
-export const AppHeader = component$(() => {
+/** crossfade: the tabs just arrived, so the placeholder pill fades out under them (see routes/index.tsx). */
+export const AppHeader = component$<{ crossfade?: boolean }>(({ crossfade = false }) => {
   const ws = useContext(WorkspaceContext);
+  // A page naming characters (/hreta-theal-eu) is the planner, even before any script runs.
+  const characterPage = !!useLocation().params.characters;
   const activeTab = activeTabOf(ws);
   const copied = useSignal(false);
   const confirm = useConfirm();
@@ -73,12 +77,21 @@ export const AppHeader = component$(() => {
               Tabs live in this browser; closing one drops it and its timeline.
               Their own row, so any number of them wrap onto more lines. */}
         <nav
-          class="mx-auto flex min-h-11 max-w-7xl flex-wrap items-center gap-1.5 px-4 py-2"
+          class="relative mx-auto flex min-h-11 max-w-7xl flex-wrap items-center gap-1.5 px-4 py-2"
           aria-label="Open characters"
         >
           {/* Until this browser's tabs are restored: one placeholder pill, so
               the row only grows as they arrive, never shrinks. */}
-          {!ws.restored && <span class="gf-if-planner h-7 w-36 animate-pulse rounded-full bg-slate-800/80" />}
+          {!ws.restored && (
+            <span class={`${characterPage ? "" : "gf-if-planner "}h-7 w-36 animate-pulse rounded-full bg-slate-800/80`} />
+          )}
+          {/* Then, for a moment, the same pill where it was, fading out under the tabs. */}
+          {ws.restored && crossfade && ws.tabs.length > 0 && (
+            <span
+              class="pointer-events-none absolute left-4 top-2 h-7 w-36 rounded-full bg-slate-800/80 motion-safe:animate-fade-out motion-reduce:hidden"
+              aria-hidden="true"
+            />
+          )}
           {ws.tabs.map((t) => (
             <span
               key={t.key}

@@ -9,10 +9,71 @@ import { describeChange } from '~/lib/describeChange';
 import { HoverStatContext, IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { readAutoSim, writeAutoSim } from '~/lib/collapsed';
 import { Sparkles } from './icons';
+import { Bar, TextBar } from './SkeletonParts';
 
 const FIGHT_LENGTHS = [120, 180, 300, 480];
 
 const SELECT = 'mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-2 pr-7 text-slate-100 outline-hidden';
+
+// The panel's layout, shared with SimulationSkeleton so the two stay the same shape.
+const CARD = 'rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5';
+const HEAD = 'mb-3 flex items-center gap-2';
+const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-300';
+const FIELDS = 'grid grid-cols-2 gap-3 text-xs';
+const FIELD = 'block text-slate-400';
+const BUTTON = 'relative mt-3 w-full overflow-hidden rounded-lg px-4 py-2.5 text-sm font-semibold';
+const AUTO = 'mt-2 flex cursor-pointer items-center justify-between gap-3 text-xs text-slate-400';
+const SWITCH = 'relative h-5 w-9 shrink-0 rounded-full';
+const STATS = 'mt-4';
+const STATS_HEAD = 'mb-1 flex items-baseline justify-between text-[10px] uppercase tracking-wide text-slate-500';
+// At least four rows tall, as the loading rows are, so a spec with fewer stats doesn't move what's below.
+const STATS_GRID = 'grid min-h-24 grid-cols-2 content-start gap-x-4 gap-y-1 text-xs';
+const STAT_ROW = '-mx-1 flex items-baseline justify-between gap-2 rounded-sm border-b border-slate-800 px-1 py-0.5';
+
+/** Gear stats before the item database is there: four rows of placeholders. */
+const StatsLoading = () => (
+  <div class={STATS} aria-hidden="true" data-sk="simulation-stats">
+    <div class={STATS_HEAD}>
+      <TextBar class="w-16" />
+    </div>
+    <div class={STATS_GRID}>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} class={STAT_ROW}>
+          <TextBar class={i % 2 ? 'w-16' : 'w-20'} />
+          <TextBar class="w-6" />
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+/** SimulationPanel while the page loads: the same controls, and its gear stats loading. */
+export const SimulationSkeleton = () => (
+  <section data-sk="simulation" class={CARD} style={{ minHeight: 'var(--sk-simulation)' }}>
+    <div class={HEAD} data-sk="simulation-head">
+      <Bar class="h-4 w-4" />
+      <h3 class={TITLE}>
+        <TextBar class="w-24" />
+      </h3>
+    </div>
+    <div class={FIELDS} data-sk="simulation-fields">
+      {[0, 1].map(i => (
+        <div key={i} class={FIELD}>
+          <TextBar class="w-16" />
+          <div class={`${SELECT} border-transparent bg-slate-700/40`}>{'\u200b'}</div>
+        </div>
+      ))}
+    </div>
+    <div class={`${BUTTON} animate-pulse bg-slate-700/50`} data-sk="simulation-button">
+      {'\u200b'}
+    </div>
+    <div class={AUTO} data-sk="simulation-auto">
+      <TextBar class="w-14" />
+      <Bar class={`${SWITCH} rounded-full`} />
+    </div>
+    <StatsLoading />
+  </section>
+);
 
 const formatSeconds = (s: number) => (s < 60 ? `${s}s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
 
@@ -231,18 +292,19 @@ export const SimulationPanel = component$(() => {
   return (
     <section
       data-scroll-anchor="simulation"
-      class="rounded-xl border border-slate-800 bg-linear-to-b from-slate-800/60 to-slate-800/30 p-5"
+      data-sk="simulation"
+      class={CARD}
       // While its gear stats wait for the item database, as tall as it was last
       // time (src/lib/layoutMemory.ts), so the rows arriving move nothing below.
       style={itemDb ? undefined : { minHeight: 'var(--sk-simulation)' }}
     >
-      <div class="mb-3 flex items-center gap-2">
+      <div class={HEAD} data-sk="simulation-head">
         <Sparkles class="h-4 w-4 text-amber-400" />
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">Simulation</h3>
+        <h3 class={TITLE}>Simulation</h3>
       </div>
 
-      <div class="grid grid-cols-2 gap-3 text-xs">
-        <label class="block text-slate-400">
+      <div class={FIELDS} data-sk="simulation-fields">
+        <label class={FIELD}>
           Iterations
           <select onChange$={(_, el) => (ws.simOptions.iterations = Number(el.value))} class={SELECT}>
             {(
@@ -258,7 +320,7 @@ export const SimulationPanel = component$(() => {
             ))}
           </select>
         </label>
-        <label class="block text-slate-400">
+        <label class={FIELD}>
           Fight length
           {/* The build's own fight length: saved with it and with each run. */}
           <select
@@ -282,7 +344,8 @@ export const SimulationPanel = component$(() => {
       <button
         onClick$={() => runSim(false)}
         disabled={ws.sim.busy || !db.value}
-        class="relative mt-3 w-full overflow-hidden rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-50"
+        data-sk="simulation-button"
+        class={`${BUTTON} bg-amber-500 text-slate-950 transition-colors hover:bg-amber-400 disabled:opacity-50`}
       >
         {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
         <span class="relative">
@@ -301,7 +364,7 @@ export const SimulationPanel = component$(() => {
         </span>
       </button>
 
-      <label class="mt-2 flex cursor-pointer items-center justify-between gap-3 text-xs text-slate-400">
+      <label class={AUTO} data-sk="simulation-auto">
         <span class="font-medium text-slate-300" title="Simulate after every change">
           Auto run
         </span>
@@ -316,7 +379,7 @@ export const SimulationPanel = component$(() => {
             // On: the setup as it is now, straight away.
             if (auto.value && !ws.sim.busy) runSim(true);
           }}
-          class={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${auto.value ? 'bg-amber-500' : 'bg-slate-700'}`}
+          class={`${SWITCH} transition-colors ${auto.value ? 'bg-amber-500' : 'bg-slate-700'}`}
         >
           <span class={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${auto.value ? 'left-4.5' : 'left-0.5'}`} />
         </button>
@@ -375,24 +438,14 @@ export const SimulationPanel = component$(() => {
           far it has moved from the imported gear. */}
       {/* Until the item database loads, rows stand in, so the panel (and
           everything below it) doesn't grow when the numbers arrive. */}
-      {!gearNow && (
-        <div class="mt-4" aria-hidden="true">
-          <div class="mb-1 h-3" />
-          <div class="grid grid-cols-2 gap-x-4 gap-y-1">
-            {Array.from({ length: 8 }, (_, i) => (
-              <span key={i} class="h-[22px] animate-pulse rounded-sm bg-slate-700/40" />
-            ))}
-          </div>
-        </div>
-      )}
+      {!gearNow && <StatsLoading />}
       {gearNow && rows.length > 0 && (
-        <div class="mt-4">
-          <div class="mb-1 flex items-baseline justify-between text-[10px] uppercase tracking-wide text-slate-500">
+        <div class={STATS} data-sk="simulation-stats">
+          <div class={STATS_HEAD}>
             <span>Gear stats</span>
             {gearWas && <span class="normal-case tracking-normal">change vs imported</span>}
           </div>
-          {/* At least four rows tall, as the loading skeleton is, so a spec with fewer stats doesn't move what's below. */}
-          <div class="grid min-h-24 grid-cols-2 content-start gap-x-4 gap-y-1 text-xs">
+          <div class={STATS_GRID}>
             {rows.map(r => (
               // Pointing at a stat lights up the gear that gives it (a tap, on a touch screen).
               <div
@@ -409,7 +462,7 @@ export const SimulationPanel = component$(() => {
                 onClick$={() => {
                   if (touchScreen()) hoverStat.value = hoverStat.value === r.name ? null : r.name;
                 }}
-                class={`-mx-1 flex cursor-default items-baseline justify-between gap-2 rounded-sm border-b border-slate-800 px-1 py-0.5 transition-colors ${hoverStat.value === r.name ? 'bg-amber-400/10' : ''}`}
+                class={`${STAT_ROW} cursor-default transition-colors ${hoverStat.value === r.name ? 'bg-amber-400/10' : ''}`}
                 title={`Highlight the gear that gives ${r.name}`}
               >
                 <span class="truncate text-slate-400">{r.name}</span>

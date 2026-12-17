@@ -12,6 +12,15 @@ import { formatFightLength } from '~/lib/runs';
 import { readCollapsed, writeCollapsed } from '~/lib/collapsed';
 import { consumableIds } from '~/lib/simRequest';
 import { ChevronDown, Settings2 } from './icons';
+import { Bar, TextBar } from './SkeletonParts';
+
+// The panel's layout, shared with SettingsSkeleton so the two stay the same shape.
+// flex + gap, not space-y: Qwik parks collapsed groups' slot content in a
+// trailing <q:template>, which would break space-y's :last-child rule.
+const PANEL = 'flex flex-col gap-2';
+const HEAD = 'flex items-center gap-2';
+const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-300';
+const SUMMARY = 'truncate text-[11px] text-slate-500';
 
 type Character = Pick<BuildConfig, 'race' | 'classId' | 'profession1' | 'profession2'>;
 
@@ -328,12 +337,10 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, cha
   const resourcePotLabel = spec?.classId === 1 || spec?.key === 'SpecFeralBearDruid' ? 'Rage potion' : spec?.key === 'SpecRogue' ? 'Resource potion' : 'Mana potion';
 
   return (
-    // flex + gap, not space-y: Qwik parks collapsed groups' slot content in a
-    // trailing <q:template>, which would break space-y's :last-child rule.
-    <div class="flex flex-col gap-2">
-      <div class="flex items-center gap-2">
+    <div class={PANEL}>
+      <div class={HEAD} data-sk="settings-head">
         <Settings2 class="h-4 w-4 text-emerald-400" />
-        <h3 class="text-sm font-semibold uppercase tracking-wide text-slate-300">
+        <h3 class={TITLE}>
           <button
             onClick$={() => {
               collapsed.value = !collapsed.value;
@@ -348,7 +355,7 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, cha
           </button>
         </h3>
         {collapsed.value && (
-          <span class="truncate text-[11px] text-slate-500">
+          <span class={SUMMARY}>
             {[character.race, inUse ? `${inUse} consumables` : 'no consumables'].filter(Boolean).join(' · ')}
           </span>
         )}
@@ -495,3 +502,18 @@ export const SettingsPanel = component$<Props>(({ settings, spec, onChange$, cha
     </div>
   );
 });
+
+/** SettingsPanel while the page loads: collapsed, as it starts. */
+export const SettingsSkeleton = () => (
+  <div class={PANEL}>
+    <div class={HEAD} data-sk="settings-head">
+      <Bar class="h-4 w-4" />
+      <h3 class={TITLE}>
+        <TextBar class="w-24" />
+      </h3>
+      <span class={SUMMARY}>
+        <TextBar class="w-32" />
+      </span>
+    </div>
+  </div>
+);
