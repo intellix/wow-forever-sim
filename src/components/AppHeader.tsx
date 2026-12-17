@@ -18,8 +18,12 @@ import { useConfirm } from "./ConfirmDialog";
 
 // Brand, search and Share on top; the open-character tabs on their own row
 // below. Sticky: both stay in view as the page scrolls.
-/** crossfade: the tabs just arrived, so the placeholder pill fades out under them (see routes/index.tsx). */
-export const AppHeader = component$<{ crossfade?: boolean }>(({ crossfade = false }) => {
+/**
+ * placeholder: the placeholder pill once the page knows (routes/index.tsx):
+ * 'loading' while the tabs are on their way, 'fading' as they arrive (it fades
+ * out under them), else 'none'. Before then, the server's guess.
+ */
+export const AppHeader = component$<{ placeholder?: "loading" | "fading" | "none" }>(({ placeholder = "none" }) => {
   const ws = useContext(WorkspaceContext);
   // A page naming characters (/hreta-theal-eu) is the planner, even before any script runs.
   const characterPage = !!useLocation().params.characters;
@@ -82,16 +86,21 @@ export const AppHeader = component$<{ crossfade?: boolean }>(({ crossfade = fals
         >
           {/* Until this browser's tabs are restored: one placeholder pill, so
               the row only grows as they arrive, never shrinks. */}
-          {!ws.restored && (
-            <span class={`${characterPage ? "" : "gf-if-planner "}h-7 w-36 animate-pulse rounded-full bg-slate-800/80`} />
-          )}
-          {/* Then, for a moment, the same pill where it was, fading out under the tabs. */}
-          {ws.restored && crossfade && ws.tabs.length > 0 && (
-            <span
-              class="pointer-events-none absolute left-4 top-2 h-7 w-36 rounded-full bg-slate-800/80 motion-safe:animate-fade-out motion-reduce:hidden"
-              aria-hidden="true"
-            />
-          )}
+          {/* The one placeholder pill, start to end (two would leave a gap between
+              them): in the row while the tabs load, then where it was, fading out
+              under them. Always there, only hidden, so the tabs after it are never re-created. */}
+          <span
+            aria-hidden="true"
+            class={`h-7 w-36 rounded-full bg-slate-800/80 ${
+              !ws.restored
+                ? `${characterPage ? "" : "gf-if-planner "}animate-pulse`
+                : placeholder === "loading"
+                  ? "animate-pulse"
+                  : placeholder === "fading"
+                    ? "pointer-events-none absolute left-4 top-2 motion-safe:animate-fade-out motion-reduce:hidden"
+                    : "hidden"
+            }`}
+          />
           {ws.tabs.map((t) => (
             <span
               key={t.key}

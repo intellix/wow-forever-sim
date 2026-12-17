@@ -264,7 +264,9 @@ export default component$(() => {
 
   return (
     <div class="min-h-screen bg-slate-900 text-slate-100">
-      <AppHeader crossfade={crossfade.value} />
+      <AppHeader
+        placeholder={!ws.restored || (linking.value && !activeTab) ? 'loading' : crossfade.value && ws.tabs.length > 0 ? 'fading' : 'none'}
+      />
 
       {/* Until this browser's tabs are known, the server sends both the homepage
           and the planner's skeleton, and a script in the head shows the right
@@ -317,11 +319,14 @@ export default component$(() => {
         // Relative for what's drawn at <main>'s place: the skeleton it fades in
         // over, and in development the skeleton view (SkeletonToggle).
         <div class="relative">
-        {crossfade.value && (
-          <div class="pointer-events-none absolute inset-x-0 top-0 motion-safe:animate-fade-out motion-reduce:hidden" aria-hidden="true">
-            <PageSkeleton />
-          </div>
-        )}
+        {/* Always there, only emptied: taking it out would have <main> re-created
+            in a production build, its fade in replaying (a flash). */}
+        <div
+          class={crossfade.value ? 'pointer-events-none absolute inset-x-0 top-0 motion-safe:animate-fade-out motion-reduce:hidden' : 'hidden'}
+          aria-hidden="true"
+        >
+          {crossfade.value && <PageSkeleton />}
+        </div>
         {/* Relative, so it's drawn over the skeleton above. */}
         <main class="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Left column: build editing */}
