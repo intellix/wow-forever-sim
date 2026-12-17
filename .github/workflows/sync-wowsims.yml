@@ -1,5 +1,5 @@
 # Keeps the wowsims engine, item database, presets and talents up to date:
-# every morning (and on demand from the Actions tab) it runs the sync, and
+# twice a day (and on demand from the Actions tab) it runs the sync, and
 # when anything changed, checks the site still builds and opens a pull
 # request. Merging it deploys (deploy.yml).
 #
@@ -8,8 +8,10 @@
 name: Sync wowsims
 
 on:
+  # 05:23 and 17:23 UTC: off the hour, when GitHub is least likely to delay
+  # or drop scheduled runs; if one is dropped, the next is 12 hours later.
   schedule:
-    - cron: '0 6 * * *'
+    - cron: '23 5,17 * * *'
   workflow_dispatch:
 
 permissions:
