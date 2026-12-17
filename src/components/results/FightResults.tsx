@@ -446,7 +446,8 @@ const ResourceTable = component$<{ result: SimResult; duration: number }>(({ res
 const TABS = ['Damage', 'Casts', 'Buffs', 'Debuffs', 'Resources', 'Timeline', 'Log'] as const;
 type Tab = (typeof TABS)[number];
 
-export const FightResults = component$<{ result: SimResult }>(({ result }) => {
+export const FightResults = component$<{ result: SimResult }>(props => {
+  const result = props.result;
   const tab = useSignal<Tab>('Damage');
   const db = useContext(ItemDbContext);
   const namesVersion = useContext(NamesVersionContext);
@@ -454,7 +455,7 @@ export const FightResults = component$<{ result: SimResult }>(({ result }) => {
   // Spells the item database can't name (pets' abilities…) are looked up.
   // eslint-disable-next-line qwik/no-use-visible-task -- browser-only lookups
   useVisibleTask$(async ({ track }) => {
-    const r = track(() => result);
+    const r = track(() => props.result);
     const itemDb = track(() => db.value);
     if (!itemDb) return;
     const ids = [...r.actions, ...(r.auras ?? []), ...(r.targetAuras ?? []), ...(r.resources ?? [])].map(a => a.spellId ?? 0);

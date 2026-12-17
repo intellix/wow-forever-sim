@@ -19,14 +19,15 @@ const KINDS: Array<{ kind: LogKind; label: string }> = [
 const REFS = /\{(?:SpellID|ItemID|OtherID): -?\d+(?:, Tag: -?\d+)?\}/g;
 const MAX_ROWS = 2500;
 
-export const CombatLog = component$<{ result: SimResult }>(({ result }) => {
+export const CombatLog = component$<{ result: SimResult }>(props => {
   const query = useSignal('');
   const hidden = useSignal<LogKind[]>(['stat', 'other']);
   const { name } = useRefNames();
 
+  // Through props, so another tab's (or a new run's) result is parsed afresh.
   const parsed = useComputed$(
     () => {
-      const log = result.log;
+      const log = props.result.log;
       return log ? noSerialize(parseCombatLog(log.text, log.duration)) : null;
     },
     { serializationStrategy: 'never' },

@@ -25,15 +25,16 @@ type Row =
   | { kind: 'casts'; label: string; icon?: string; h: number; casts: Array<CastEvent & { hit?: HitEvent; color: string }> }
   | { kind: 'aura'; label: string; icon?: string; h: number; spans: AuraSpan[]; onTarget: boolean };
 
-export const FightTimeline = component$<{ result: SimResult }>(({ result }) => {
+export const FightTimeline = component$<{ result: SimResult }>(props => {
   const zoom = useSignal(8);
   const hover = useSignal<{ x: number; y: number; t: number; tip: string | null } | null>(null);
   const scrollRef = useSignal<HTMLElement>();
   const { name, icon } = useRefNames();
 
+  // Through props, so another tab's (or a new run's) result is parsed afresh.
   const data = useComputed$(
     () => {
-      const log = result.log;
+      const log = props.result.log;
       if (!log) return null;
       const parsed = parseCombatLog(log.text, log.duration);
       return noSerialize({ parsed, dps: rollingDps(parsed.hits, log.duration) });
@@ -52,7 +53,7 @@ export const FightTimeline = component$<{ result: SimResult }>(({ result }) => {
 
   // School per spell, from the hits in the log, else the result's actions.
   const schoolOf = new Map<string, number>();
-  for (const a of result.actions) if (a.spellId !== undefined && a.spellSchool) schoolOf.set(String(a.spellId), a.spellSchool);
+  for (const a of props.result.actions) if (a.spellId !== undefined && a.spellSchool) schoolOf.set(String(a.spellId), a.spellSchool);
   for (const h of parsed.hits) if (h.school && h.ref.spellId !== undefined) schoolOf.set(String(h.ref.spellId), h.school);
 
   // Cast tracks: what the rotation chose and anything with a cast or GCD
