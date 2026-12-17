@@ -381,6 +381,14 @@ export function slotAcceptsItem(slotIndex: number, item: WowItem, classId?: numb
   return true;
 }
 
+/** The gear after putting `item` in `slot`: the slot's enchant stays, and a two-hander empties the off hand. */
+export function equipItem<E extends { id: number; enchant?: number }>(gear: Array<E | null>, item: WowItem, slot: number): Array<E | { id: number; enchant?: number } | null> {
+  const next: Array<E | { id: number; enchant?: number } | null> = [...gear];
+  next[slot] = { id: item.id, ...(gear[slot]?.enchant ? { enchant: gear[slot]!.enchant } : {}) };
+  if (slot === 14 && item.handType === 4) next[15] = null;
+  return next;
+}
+
 /** The gear slots (SLOTS indices) an item can go in: for that class, when given. */
 export function slotsForItem(item: WowItem, classId?: number): number[] {
   return SLOT_ITEM_TYPES.flatMap((_, i) => (slotAcceptsItem(i, item, classId) ? [i] : []));

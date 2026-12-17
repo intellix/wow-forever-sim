@@ -393,6 +393,8 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
                   onChange$={next => {
                     const nextGear = [...config.gear];
                     nextGear[i] = next;
+                    // A two-hander takes the off hand too.
+                    if (i === 14 && next && db.value?.itemsById.get(next.id)?.handType === 4) nextGear[15] = null;
                     onChange$(nextGear);
                   }}
                 />

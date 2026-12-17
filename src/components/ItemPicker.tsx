@@ -5,7 +5,7 @@
 // weights, src/lib/weights.ts). The filters are shared by every slot and
 // remembered in this browser.
 
-import { $, component$, useSignal, useTask$, useVisibleTask$, type QRL, type Signal } from '@qwik.dev/core';
+import { $, component$, noSerialize, useContext, useSignal, useStore, useTask$, useVisibleTask$, type NoSerialize, type QRL, type Signal } from '@qwik.dev/core';
 import {
   ALL_SOURCES,
   CURRENT_PHASE,
@@ -13,6 +13,7 @@ import {
   QUALITY_COLORS,
   raceFaction,
   raidZones,
+  equipItem,
   searchItems,
   slotTakesWeapons,
   type ItemFilters,
@@ -26,11 +27,36 @@ import { X } from './icons';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
+import { simulateBuild } from '~/lib/simEngine';
+import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
 // v2: "Best for your spec" became the default, over item level (saved by everyone before).
 export const SORT_KEY = 'guild-forge.item-sort.v2';
 const PAGE = 50;
+// "Sim the top 10": how many, and the iterations each (every run meets the
+// same random rolls, block by block, so small differences are real). A slow
+// spec (a Rogue's 1,000 fights take ~4s) gets fewer, to finish in ~20s.
+const SIM_COUNT = 10;
+const SIM_ITERATIONS = 1000;
+const SIM_MIN_ITERATIONS = 500;
+const SIM_BUDGET_MS = 20000;
+
+interface TopSims {
+  running: boolean;
+  /** Runs finished, of total (the build as it is, then each item). */
+  done: number;
+  total: number;
+  /** The build's DPS as it is. */
+  now: number | null;
+  /** Fights per run. */
+  iterations: number;
+  /** When the runs should be done (ms since the epoch), once known. */
+  eta: number | null;
+  /** By item id: the build's DPS with that item in this slot. */
+  dps: Record<number, number>;
+  error: string | null;
+}
 
 // Browser storage can be missing or blocked; the defaults stand in.
 export function loadSaved<T>(key: string, fallback: T): T {
@@ -351,6 +377,9 @@ export const ItemPicker = component$<{
   const showFilters = useSignal(false);
   const limit = useSignal(PAGE);
   const results = useSignal<{ items: WowItem[]; total: number; stats: string[] } | null>(null);
+  const ws = useContext(WorkspaceContext);
+  const sims = useStore<TopSims>({ running: false, done: 0, total: 0, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, error: null });
+  const stopSims = useSignal<NoSerialize<AbortController>>();
   const inputRef = useSignal<HTMLInputElement>();
 
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
@@ -381,9 +410,55 @@ export const ItemPicker = component$<{
     if (alive) results.value = r;
   });
 
+  // Sim the top 10: the build as it is, then with each of the list's first
+  // ten (not the one equipped) in this slot, one after another.
+  const simTop = $(async () => {
+    const tab = activeTabOf(ws);
+    const list = results.value?.items;
+    if (!tab || !list || sims.running) return;
+    const base = plain(tab.config);
+    const candidates = list.filter(i => i.id !== base.gear[slotIndex]?.id).slice(0, SIM_COUNT);
+    const stop = new AbortController();
+    stopSims.value = noSerialize(stop);
+    Object.assign(sims, { running: true, done: 0, total: candidates.length + 1, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, error: null });
+    const run = (gear: typeof base.gear, iterations: number) =>
+      simulateBuild({ ...base, gear }, { iterations }, undefined, stop.signal).then(r => r.dps);
+    try {
+      // The build as it is, which also times a run of this spec.
+      const start = Date.now();
+      sims.now = await run(base.gear, SIM_ITERATIONS);
+      const perRun = Date.now() - start;
+      // Too slow for the budget: fewer fights for every run, the baseline again included.
+      if (perRun * candidates.length > SIM_BUDGET_MS) {
+        const fit = Math.floor((SIM_ITERATIONS * SIM_BUDGET_MS) / (perRun * candidates.length) / 100) * 100;
+        sims.iterations = Math.max(SIM_MIN_ITERATIONS, fit);
+        sims.now = await run(base.gear, sims.iterations);
+      }
+      sims.done++;
+      const each = (perRun * sims.iterations) / SIM_ITERATIONS;
+      sims.eta = Date.now() + each * candidates.length;
+      for (const item of candidates) {
+        const dps = await run(plain(equipItem(base.gear, item, slotIndex)), sims.iterations);
+        sims.dps = { ...sims.dps, [item.id]: dps };
+        sims.done++;
+        sims.eta = Date.now() + each * (sims.total - sims.done);
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) sims.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      sims.running = false;
+    }
+  });
+  // Closing the list stops them.
+  // eslint-disable-next-line qwik/no-use-visible-task -- an engine run to stop on close
+  useVisibleTask$(({ cleanup }) => cleanup(() => stopSims.value?.abort()));
+
   const active = activeCount(filters.value);
   const r = results.value;
   const weights = sort.value === 'score' ? weightSets.find(w => w.name === weightsName.value) : undefined;
+  // Once simmed, those items lead, by DPS; the rest keep the list's order.
+  const simmed = !sims.running && Object.keys(sims.dps).length > 0;
+  const rows = r ? (simmed ? [...r.items].sort((a, b) => (sims.dps[b.id] ?? -Infinity) - (sims.dps[a.id] ?? -Infinity)) : r.items) : [];
 
   return (
     <>
@@ -417,8 +492,31 @@ export const ItemPicker = component$<{
             {active > 0 && <span class="rounded-full bg-sky-600 px-1.5 text-[10px] leading-4 text-white">{active}</span>}
           </button>
         </div>
+        {/* Sim the top 10 in this build; while running, how far along (and a way to stop). */}
+        <div class="flex min-h-8 items-center gap-2 border-b border-slate-800 px-3 py-1 text-[10px] text-slate-500">
+          {sims.running ? (
+            <span class="flex shrink-0 items-center gap-1.5 text-amber-300">
+              Simulating {sims.done + 1} of {sims.total}
+              {sims.eta && sims.eta - Date.now() > 1500 ? ` · about ${Math.ceil((sims.eta - Date.now()) / 1000)}s left` : '…'}
+              <button onClick$={() => stopSims.value?.abort()} class="text-slate-400 underline hover:text-slate-200">
+                Stop
+              </button>
+            </span>
+          ) : (
+            <button
+              onClick$={simTop}
+              class="shrink-0 rounded-sm border border-amber-500/50 px-1.5 py-px text-amber-300 hover:bg-amber-500/10"
+              title={`Simulate your build with each of the first ${SIM_COUNT} items here in this slot, and sort them by DPS`}
+            >
+              {simmed ? `Re-sim top ${SIM_COUNT}` : `Sim top ${SIM_COUNT}`}
+            </button>
+          )}
+          {!sims.running && !simmed && <span class="truncate">your build with each of the first {SIM_COUNT} here, ranked by DPS</span>}
+          {simmed && sims.now !== null && <span class="truncate text-slate-400">ranked by DPS · now {Math.round(sims.now).toLocaleString('en-US')} DPS</span>}
+          {sims.error && <span class="truncate text-rose-300">{sims.error}</span>}
+        </div>
         <ul class="max-h-80 overflow-y-auto">
-          {r?.items.map(item => (
+          {rows.map(item => (
             <li key={item.id} class="group/row hover:bg-slate-800">
               <ItemTooltip item={item} side="right" block>
                 <button onClick$={() => onPick$(item)} class="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 text-left">
@@ -429,7 +527,7 @@ export const ItemPicker = component$<{
                         {item.name}
                       </span>
                       {/* Searched for a stat ("hit"): how much of it the item gives. */}
-                      {r.stats.map(st =>
+                      {r?.stats.map(st =>
                         item.stats[st] ? (
                           <span key={st} class="shrink-0 text-[11px] font-medium tabular-nums text-amber-300">
                             +{Math.round(item.stats[st])} {st}
@@ -441,8 +539,19 @@ export const ItemPicker = component$<{
                       {item.sources.length ? item.sources.map(s => s.label).join(' / ') : 'Source unknown'}
                     </span>
                   </span>
-                  {/* What it's sorted by, beside the item level. */}
-                  {weights ? (
+                  {/* What it's sorted by, beside the item level: simulated DPS, once there is some. */}
+                  {sims.dps[item.id] !== undefined && sims.now !== null ? (
+                    <span
+                      class="w-12 shrink-0 text-right leading-tight"
+                      title={`${Math.round(sims.dps[item.id]).toLocaleString('en-US')} DPS with it, against ${Math.round(sims.now).toLocaleString('en-US')} as you are (${sims.iterations.toLocaleString('en-US')} fights each)`}
+                    >
+                      <span class={`block text-xs font-semibold tabular-nums ${sims.dps[item.id] >= sims.now ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {sims.dps[item.id] >= sims.now ? '+' : '−'}
+                        {Math.round(Math.abs(sims.dps[item.id] - sims.now)).toLocaleString('en-US')}
+                      </span>
+                      <span class="block text-[9px] uppercase tracking-wide text-slate-500">dps</span>
+                    </span>
+                  ) : weights ? (
                     <span class="w-10 shrink-0 text-right leading-tight" title={`Its stats (and weapon DPS) times wowsims' ${weights.name} stat weights`}>
                       <span class="block text-xs font-semibold tabular-nums text-amber-300">{Math.round(itemScore(item, weights, slotIndex))}</span>
                       <span class="block text-[9px] uppercase tracking-wide text-slate-500">score</span>
@@ -478,7 +587,7 @@ export const ItemPicker = component$<{
           <div class="flex items-center justify-between gap-3 border-t border-slate-800 px-3 py-1.5 text-[10px] text-slate-500">
             {/* Scored with which of the spec's weight sets (Fury, Arms…). */}
             {weights && (
-              <label class="flex min-w-0 items-center gap-1" title="wowsims' stat weights the scores use">
+              <label class="flex min-w-0 items-center gap-1 whitespace-nowrap" title="wowsims' stat weights the scores use">
                 Weights
                 {weightSets.length > 1 ? (
                   <select

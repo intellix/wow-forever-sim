@@ -7,7 +7,7 @@
 
 import { $, component$, useContext, useOnDocument, useSignal, useTask$, useVisibleTask$ } from '@qwik.dev/core';
 import { CLASS_COLORS, CLASS_NAMES, SLOTS, SLOT_LABELS, type GearEntry, type Region, type RulesetKey } from '~/lib/types';
-import { DEFAULT_ITEM_FILTERS, QUALITY_COLORS, raceFaction, searchItems, slotsForItem, spellIconUrl, type ItemFilters, type ItemSort, type WowItem } from '~/lib/wowDb';
+import { DEFAULT_ITEM_FILTERS, QUALITY_COLORS, equipItem, raceFaction, searchItems, slotsForItem, spellIconUrl, type ItemFilters, type ItemSort, type WowItem } from '~/lib/wowDb';
 import { characterLink, linkMatches, parseCharacterLinks } from '~/lib/wowClient';
 import { characterKey, knownCharacters, loadLastImport, loadRecent, rememberImport, rulesetLabel, type KnownCharacter } from '~/lib/characters';
 import { importCharacter } from '~/lib/importCharacter';
@@ -30,13 +30,6 @@ function defaultSlot(slots: number[], gear: Array<GearEntry | null>, ilvlOf: (id
   return [...slots].sort((a, b) => ilvlOf(gear[a]!.id) - ilvlOf(gear[b]!.id))[0];
 }
 
-/** The gear after putting `item` in `slot`: the slot's enchant stays, and a two-hander empties the off hand. */
-function equip(gear: Array<GearEntry | null>, item: WowItem, slot: number): Array<GearEntry | null> {
-  const next = [...gear];
-  next[slot] = { id: item.id, ...(gear[slot]?.enchant ? { enchant: gear[slot]!.enchant } : {}) };
-  if (slot === 14 && item.handType === 4) next[15] = null;
-  return next;
-}
 
 /** The character a query names, when it reads as "first last" (with an optional region and ruleset). */
 function characterInQuery(q: string) {
@@ -210,7 +203,7 @@ export const CommandPalette = component$(() => {
       if (!current) return;
       const g = current.config.gear;
       const target = slot ?? defaultSlot(slotsForItem(row.item, current?.config.classId), g, id => db.value?.itemsById.get(id)?.ilvl ?? 0);
-      current.config.gear = plain(equip(g, row.item, target));
+      current.config.gear = plain(equipItem(g, row.item, target));
       ws.showPalette = false;
     } else if (row.kind === 'tab') {
       if (row.key !== ws.activeKey) beforeSwitch();
