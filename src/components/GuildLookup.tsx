@@ -1,12 +1,13 @@
-import { component$, useSignal, useVisibleTask$ } from '@qwik.dev/core';
+import { component$, useContext, useSignal, useVisibleTask$ } from '@qwik.dev/core';
+import { WorkspaceContext } from '~/lib/workspace';
 import { loadLastImport } from '~/lib/characters';
 import { guildPath } from '~/lib/guild';
 import { REGIONS, type Region } from '~/lib/types';
 
 // A guild's page, by name: its members and their DPS. The region starts as
-// the last import's.
+// the last import's, else where the visitor most likely plays.
 export const GuildLookup = component$(() => {
-  const region = useSignal<Region>('eu');
+  const region = useSignal<Region>(useContext(WorkspaceContext).homeRegion);
   const name = useSignal('');
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage
   useVisibleTask$(() => {

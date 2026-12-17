@@ -1,4 +1,5 @@
-import { $, component$, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
+import { $, component$, useContext, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
+import { WorkspaceContext } from '~/lib/workspace';
 import { parseCharacterName, type ImportResult } from '~/lib/wowClient';
 import { importCharacter } from '~/lib/importCharacter';
 import { CLASS_COLORS, CLASS_NAMES, REGIONS, RULESETS, type Region, type RulesetKey } from '~/lib/types';
@@ -17,7 +18,8 @@ const SELECT = 'mt-1 w-full rounded-lg border border-slate-600 bg-slate-800 py-2
 
 // Rendered only while open, so each opening starts fresh.
 export const ImportDialog = component$<ImportDialogProps>(({ onClose$, onImported$, onStartBlank$ }) => {
-  const region = useSignal<Region>('us');
+  // Where the visitor most likely plays, until they've imported from somewhere.
+  const region = useSignal<Region>(useContext(WorkspaceContext).homeRegion);
   const guild = useSignal('');
   const ruleset = useSignal<RulesetKey>('pve');
   const nameInput = useSignal('');

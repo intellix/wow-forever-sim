@@ -3,7 +3,7 @@
 // other character's work. Shared through context as a single Qwik store.
 
 import { createContextId, type NoSerialize, type Signal } from '@qwik.dev/core';
-import type { BuildConfig, SimRunSummary } from './types';
+import type { BuildConfig, Region, SimRunSummary } from './types';
 import type { ImportResult } from './wowClient';
 import { CLASS_NAMES, DEFAULT_SIM_SETTINGS, defaultSimSettings } from './types';
 import { loadSpecPresets, specDefaults, specInfo, specOf, specsOfClass } from './specs';
@@ -40,6 +40,8 @@ export interface WorkspaceState {
   showPalette: boolean;
   /** False until this browser's saved tabs are loaded (never on the server). */
   restored: boolean;
+  /** Where the visitor most likely plays (src/server/region.ts): new builds' and imports' region. */
+  homeRegion: Region;
 }
 
 // The simulation in flight (one at a time, across tabs).
@@ -146,13 +148,14 @@ export function tabFromImport(result: ImportResult, lookup: { name: string; regi
   };
 }
 
-export function blankTab(): WorkspaceTab {
+/** A new tab with no character: in `region`, for its auction house prices. */
+export function blankTab(region: Region = 'us'): WorkspaceTab {
   return {
     key: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     config: emptyConfig(),
     imported: null,
     characterName: '',
-    region: 'us',
+    region,
     ruleset: 'pve',
     buildName: '',
     runs: [],

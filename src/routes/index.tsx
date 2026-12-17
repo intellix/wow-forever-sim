@@ -1,5 +1,6 @@
 import { $, Pending, component$, noSerialize, sync$, useContextProvider, useOnDocument, useSignal, useStore, useVisibleTask$, type NoSerialize } from '@qwik.dev/core';
-import { useLocation, type DocumentHead } from '@qwik.dev/router';
+import { routeLoader$, useLocation, type DocumentHead } from '@qwik.dev/router';
+import { regionFor } from '~/server/region';
 import { characterLink, linkMatches, parseCharacterLinks, type CharacterLink } from '~/lib/wowClient';
 import { importCharacter } from '~/lib/importCharacter';
 import { simSettingsOf } from '~/lib/types';
@@ -60,8 +61,16 @@ const tabLink = (t: WorkspaceTab) => (t.characterName ? characterLink({ name: t.
 const linkedTab = (tabs: WorkspaceTab[], link: CharacterLink) =>
   tabs.find(t => t.characterName && linkMatches(link, { name: t.characterName, region: t.region, ruleset: t.ruleset }));
 
+// Where the visitor most likely plays, for new builds' and imports' region.
+export const useHomeRegion = routeLoader$(({ platform }) =>
+  // Cloudflare's guess at where the request came from is on the Worker's own
+  // request (a loader's `request` is a copy without it).
+  regionFor((platform as { request?: { cf?: { country?: string; continent?: string } } } | undefined)?.request?.cf),
+);
+
 export default component$(() => {
   const location = useLocation();
+  const homeRegion = useHomeRegion();
   const links = parseCharacterLinks(location.params.characters);
 
   // Tabs live in this browser, so the server renders none; they're restored
@@ -76,6 +85,7 @@ export default component$(() => {
     showBlank: false,
     showPalette: false,
     restored: false,
+    homeRegion: homeRegion.value,
   }));
   useContextProvider(WorkspaceContext, ws);
   // The app's confirmation dialog, for any part of the page to ask through.
@@ -312,7 +322,7 @@ export default component$(() => {
             </div>
           </div>
           <h2 class="mb-2.5 mt-5 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
-          <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(), config })} />
+          <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(ws.homeRegion), config })} />
         </div>
       )}
       {ws.restored && activeTab && (
@@ -474,7 +484,7 @@ export default component$(() => {
           onClose$={() => (ws.showBlank = false)}
           onPick$={config => {
             ws.showBlank = false;
-            openTab(ws, { ...blankTab(), config });
+            openTab(ws, { ...blankTab(ws.homeRegion), config });
           }}
         />
       )}

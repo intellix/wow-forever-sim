@@ -142,7 +142,7 @@ export const CommandPalette = component$(() => {
   if (named) {
     const open = tabOf(named);
     if (open) characterRows.push({ kind: 'tab', key: open.key, label: tabLabel(open), detail: 'open tab', classId: open.config.classId });
-    else characterRows.push({ kind: 'import', name: named.name, region: named.region ?? last.value.region ?? 'us', ruleset: named.ruleset ?? last.value.ruleset ?? 'pve' });
+    else characterRows.push({ kind: 'import', name: named.name, region: named.region ?? last.value.region ?? ws.homeRegion, ruleset: named.ruleset ?? last.value.ruleset ?? 'pve' });
   }
   for (const t of ws.tabs) {
     if (!t.characterName || !q || !t.characterName.toLowerCase().replace(/-/g, ' ').includes(words.replace(/-/g, ' '))) continue;
@@ -156,7 +156,7 @@ export const CommandPalette = component$(() => {
   // A guild asked for by name: its page, in the region of the open character
   // (else the last import's).
   const guildName = guildInQuery(q);
-  const guildRows: Row[] = guildName ? [{ kind: 'guild', name: guildName, region: (tab?.region as Region) ?? last.value.region ?? 'eu' }] : [];
+  const guildRows: Row[] = guildName ? [{ kind: 'guild', name: guildName, region: (tab?.region as Region) ?? last.value.region ?? ws.homeRegion }] : [];
   const itemRows: Row[] = guildName ? [] : items.value.map(item => ({ kind: 'item', item }));
   const actionRows: Row[] = ACTIONS.filter(a => (a.id !== 'share' || tab) && (!q || `${a.label} ${a.words}`.toLowerCase().includes(words))).map(a => ({
     kind: 'action',
@@ -225,7 +225,7 @@ export const CommandPalette = component$(() => {
     } else if (row.kind === 'build') {
       busy.value = row.specKey;
       try {
-        openTab(ws, { ...blankTab(), config: await blankConfigFor(row.specKey) });
+        openTab(ws, { ...blankTab(ws.homeRegion), config: await blankConfigFor(row.specKey) });
         ws.showPalette = false;
       } finally {
         busy.value = null;
