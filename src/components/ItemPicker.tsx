@@ -29,6 +29,8 @@ import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
 import { simulateBuild } from '~/lib/simEngine';
 import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
+import type { Region, RulesetKey } from '~/lib/types';
+import { PRICES_CREDIT, craftCost, formatGold, loadHouse, loadRecipes, professionLabel, type House, type Recipe } from '~/lib/prices';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
 // v2: "Best for your spec" became the default, over item level (saved by everyone before).
@@ -393,6 +395,22 @@ export const ItemPicker = component$<{
     inputRef.value?.focus();
   });
 
+  // Gold: the recipes, and the prices at this character's auction house.
+  const recipes = useSignal<NoSerialize<Map<number, Recipe>>>();
+  const house = useSignal<NoSerialize<House>>();
+  // eslint-disable-next-line qwik/no-use-visible-task -- prices load in the browser, when the list opens
+  useVisibleTask$(async () => {
+    const tab = activeTabOf(ws);
+    if (!tab) return;
+    const [r, h] = await Promise.all([loadRecipes().catch(() => null), loadHouse(tab.region as Region, tab.ruleset as RulesetKey, raceFaction(race)).catch(() => null)]);
+    if (r) recipes.value = noSerialize(r);
+    if (h) house.value = noSerialize(h);
+  });
+  const professions = (() => {
+    const c = activeTabOf(ws)?.config;
+    return [c?.profession1, c?.profession2].filter(Boolean).map(p => p!.toLowerCase());
+  })();
+
   useTask$(async ({ track, cleanup }) => {
     const q = track(query);
     const f = track(filters);
@@ -514,6 +532,12 @@ export const ItemPicker = component$<{
           {!sims.running && !simmed && <span class="truncate">your build with each of the first {SIM_COUNT} here, ranked by DPS</span>}
           {simmed && sims.now !== null && <span class="truncate text-slate-400">ranked by DPS · now {Math.round(sims.now).toLocaleString('en-US')} DPS</span>}
           {sims.error && <span class="truncate text-rose-300">{sims.error}</span>}
+          {/* Their terms: credited wherever their prices show. */}
+          {house.value && (
+            <a href={PRICES_CREDIT.url} target="_blank" rel="noopener" class="ml-auto shrink-0 hover:text-slate-300" title="Gold prices: WoW Forever auction houses, about hourly">
+              {PRICES_CREDIT.label}
+            </a>
+          )}
         </div>
         <ul class="max-h-80 overflow-y-auto">
           {rows.map(item => (
@@ -536,6 +560,30 @@ export const ItemPicker = component$<{
                       )}
                     </span>
                     <span class="block truncate text-[10px] text-slate-500">
+                      {(() => {
+                        // What it costs: a crafted item's reagents, else its own price at the auction house.
+                        const h = house.value;
+                        const recipe = recipes.value?.get(item.id);
+                        if (h && recipe) {
+                          const cost = craftCost(recipe, h);
+                          const known = professions.includes(recipe.profession);
+                          return cost.copper > 0 ? (
+                            <span
+                              class={`mr-1.5 font-medium ${known ? 'text-amber-300' : 'text-slate-400'}`}
+                              title={`To craft one (${professionLabel(recipe.profession)}${known ? '' : ", which this character doesn't have"}), at the ${h.label} auction house:\n${cost.lines.join('\n')}`}
+                            >
+                              ≈ {formatGold(cost.copper)}
+                              {cost.unpriced ? '+' : ''} to craft ·
+                            </span>
+                          ) : null;
+                        }
+                        const price = h?.price.get(item.id);
+                        return price ? (
+                          <span class="mr-1.5 font-medium text-amber-300" title={`Market value at the ${h!.label} auction house`}>
+                            AH {formatGold(price)} ·
+                          </span>
+                        ) : null;
+                      })()}
                       {item.sources.length ? item.sources.map(s => s.label).join(' / ') : 'Source unknown'}
                     </span>
                   </span>
