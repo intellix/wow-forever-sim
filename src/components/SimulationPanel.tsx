@@ -2,7 +2,7 @@ import { $, component$, noSerialize, useContext, useSignal, useVisibleTask$, typ
 import { gearStats, statsForRole } from '~/lib/statsEngine';
 import { specOf } from '~/lib/specs';
 import { gearLoaded } from '~/lib/wowDb';
-import { simSettingsOf } from '~/lib/types';
+import { MAX_LEVEL, simSettingsOf } from '~/lib/types';
 import { encounterKey, encounterLabel, formatFightLength, previousComparable, sameSetup } from '~/lib/runs';
 import { simulateBuild } from '~/lib/simEngine';
 import { describeChange } from '~/lib/describeChange';
@@ -322,6 +322,14 @@ export const SimulationPanel = component$(() => {
         </button>
       </label>
 
+      {/* The engine plays everyone at 60 against a raid boss: a lower character's
+          number is their gear at 60, not what they'd do today. Simulating is still allowed. */}
+      {tab.config.level > 0 && tab.config.level < MAX_LEVEL && (
+        <div class="mt-3 rounded-lg border border-amber-800/70 bg-amber-950/30 px-3 py-2 text-xs leading-relaxed text-amber-200">
+          This character is level {tab.config.level}. The simulator plays everyone as level {MAX_LEVEL} against a raid boss, so the DPS is what
+          this gear would do at {MAX_LEVEL}, not what they'd do today (at their level they'd miss most attacks).
+        </div>
+      )}
       {ws.error && <div class="mt-3 rounded-lg border border-rose-700 bg-rose-900/40 px-3 py-2 text-xs text-rose-200">{ws.error}</div>}
       {notice.value && notice.value.tabKey === tab.key && (
         <div class="mt-3 rounded-lg border border-sky-800 bg-sky-950/40 px-3 py-2 text-xs text-sky-200">{notice.value.text}</div>

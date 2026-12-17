@@ -2,7 +2,7 @@ import { $, component$, useSignal, useStore, useVisibleTask$ } from '@qwik.dev/c
 import { importCharacter } from '~/lib/importCharacter';
 import { simulateBuild } from '~/lib/simEngine';
 import { classCrest, specIcon, specOf } from '~/lib/specs';
-import { CLASS_COLORS, CLASS_NAMES, RULESETS } from '~/lib/types';
+import { CLASS_COLORS, CLASS_NAMES, MAX_LEVEL, RULESETS } from '~/lib/types';
 import { getItemDb, spellIconUrl } from '~/lib/wowDb';
 import { withSpec } from '~/lib/workspace';
 import type { GuildMember, GuildRoster } from '~/lib/guild';
@@ -15,7 +15,6 @@ import { Check, Link, Sparkles } from './icons';
 
 /** Fast enough to run a whole guild through: about a second each. */
 const ITERATIONS = 1000;
-const MAX_LEVEL = 60;
 
 interface MemberResult {
   status: 'running' | 'done' | 'skipped' | 'error';

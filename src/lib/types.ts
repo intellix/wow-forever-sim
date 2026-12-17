@@ -5,6 +5,9 @@ import type { SimResult } from './simEngine';
 import { specDefaults, specOf } from './specs';
 export type { Rotation };
 
+/** The level the engine plays every character at (wowsims' CharacterLevel). */
+export const MAX_LEVEL = 60;
+
 export const SLOTS = [
   'HEAD',
   'NECK',
