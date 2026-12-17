@@ -21,7 +21,8 @@ import { normalizeRotation, rotationIsEmpty } from '~/lib/rotation';
 import { TalentPresetSelect } from './PresetBar';
 import { PresetSkeleton, TextBar, TextShape } from './SkeletonParts';
 import { wowheadUrl } from '~/lib/wowhead';
-import { ExternalLink } from './icons';
+import { ChevronDown, ExternalLink } from './icons';
+import { readCollapsed, writeCollapsed } from '~/lib/collapsed';
 import { useConfirm } from './ConfirmDialog';
 
 interface TalentPanelProps {
@@ -356,6 +357,8 @@ const TreePane = component$<{
 
 export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onChange$, onSpec$, onClass$ }) => {
   const confirm = useConfirm();
+  // Collapsed to its header: remembered in this browser.
+  const collapsed = useSignal(readCollapsed('talents'));
   // Fetched on the server during SSR, then cached per class.
   const trees = useComputed$(async ({ track }) => {
     const classId = track(() => config.classId);
@@ -377,15 +380,41 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
   const total = points.reduce((sum, r) => sum + countTreePoints(r), 0);
   const specs = specsOfClass(config.classId);
   const spec = specOf(config);
+  // Points per tree, and the tree with the most (its name, while collapsed).
+  const perTree = points.map(countTreePoints);
+  const mainTree = total ? loaded[perTree.indexOf(Math.max(...perTree))]?.name : undefined;
 
   return (
     <div>
       <div class={HEAD} data-sk="talents-head">
         <div>
-          <h3 class={TITLE}>Talents</h3>
+          <h3 class={TITLE}>
+            <button
+              onClick$={() => {
+                collapsed.value = !collapsed.value;
+                writeCollapsed('talents', collapsed.value);
+              }}
+              class="flex items-center gap-1 uppercase hover:text-slate-100"
+              aria-expanded={!collapsed.value}
+              title={collapsed.value ? 'Show the talent trees' : 'Hide the talent trees'}
+            >
+              Talents
+              <ChevronDown class={`h-4 w-4 text-slate-500 transition-transform ${collapsed.value ? '-rotate-90' : ''}`} />
+            </button>
+          </h3>
           <div class={SUBTITLE}>
-            {total} / 51 points
-            {HOW_TO}
+            {/* Collapsed: the build at a glance, points per tree. */}
+            {collapsed.value ? (
+              <>
+                {perTree.join(' / ')}
+                {mainTree ? ` · ${mainTree}` : ''}
+              </>
+            ) : (
+              <>
+                {total} / 51 points
+                {HOW_TO}
+              </>
+            )}
           </div>
         </div>
         <div class={CONTROLS}>
@@ -452,30 +481,33 @@ export const TalentPanel = component$<TalentPanelProps>(({ config, imported, onC
           </Pending>
         </div>
       </div>
-      <div class={TREES}>
-        {loaded.map((tree, treeIdx) => (
-          <TreePane
-            key={tree.name}
-            tree={tree}
-            ranks={points[treeIdx]}
-            onSetPoints$={(talentIdx, delta) => {
-              const next = parseTalents(loaded, config.talents);
-              const max = tree.talents[talentIdx].maxPoints;
-              const cur = next[treeIdx][talentIdx] ?? 0;
-              const updated = delta === 99 ? max : Math.min(Math.max(cur + delta, 0), max);
-              if (updated === cur) return;
-              next[treeIdx][talentIdx] = updated;
-              // Enforce the game's placement rules: tier point thresholds,
-              // prerequisites (including when unlearning one), and the
-              // 51-point cap.
-              if (!ranksMeetRules(tree, next[treeIdx])) return;
-              const totalNext = next.reduce((sum, r) => sum + countTreePoints(r), 0);
-              if (totalNext > 51) return;
-              onChange$(serializeTalents(loaded, next));
-            }}
-          />
-        ))}
-      </div>
+      {/* Collapsed (three trees are tall on a phone): remembered in this browser. */}
+      {!collapsed.value && (
+        <div class={TREES}>
+          {loaded.map((tree, treeIdx) => (
+            <TreePane
+              key={tree.name}
+              tree={tree}
+              ranks={points[treeIdx]}
+              onSetPoints$={(talentIdx, delta) => {
+                const next = parseTalents(loaded, config.talents);
+                const max = tree.talents[talentIdx].maxPoints;
+                const cur = next[treeIdx][talentIdx] ?? 0;
+                const updated = delta === 99 ? max : Math.min(Math.max(cur + delta, 0), max);
+                if (updated === cur) return;
+                next[treeIdx][talentIdx] = updated;
+                // Enforce the game's placement rules: tier point thresholds,
+                // prerequisites (including when unlearning one), and the
+                // 51-point cap.
+                if (!ranksMeetRules(tree, next[treeIdx])) return;
+                const totalNext = next.reduce((sum, r) => sum + countTreePoints(r), 0);
+                if (totalNext > 51) return;
+                onChange$(serializeTalents(loaded, next));
+              }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 });
