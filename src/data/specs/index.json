@@ -1,5 +1,5 @@
 {
- "source": "https://www.wowsims.com/forever/bundle/spec_entry-BeGnzPXJ.entry.js",
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-BAbbqUwq.entry.js",
  "encounter": {
   "executeProportion20": 0.2,
   "executeProportion35": 0.35,
@@ -264,13 +264,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "C()"
+    "$expr": "b()"
    },
    "partyBuffs": {
     "$expr": "S()"
    },
    "individualBuffs": {
-    "$expr": "w()"
+    "$expr": "C()"
    },
    "debuffs": {},
    "player": {
@@ -416,13 +416,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "x()"
+    "$expr": "v()"
    },
    "partyBuffs": {
     "$expr": "b()"
    },
    "individualBuffs": {
-    "$expr": "S()"
+    "$expr": "x()"
    },
    "debuffs": {},
    "player": {
@@ -655,13 +655,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "A()"
+    "$expr": "D()"
    },
    "partyBuffs": {
     "$expr": "k()"
    },
    "individualBuffs": {
-    "$expr": "j()"
+    "$expr": "A()"
    },
    "debuffs": {},
    "player": {
@@ -682,20 +682,21 @@
   },
   "SpecRogue": {
    "consumables": {
-    "flaskId": 274274,
+    "flaskId": 274275,
     "foodId": 250072,
     "conjuredId": 7676,
-    "mhImbueId": 12643,
-    "ohImbueId": 12404,
+    "mhImbueId": 18262,
+    "ohImbueId": 18262,
     "mhWeaponImbueId": 8928,
     "ohWeaponImbueId": 8985,
     "elixirIds": [
      13452,
      250335,
-     9206
+     247755
     ],
     "extraIds": [
      12460,
+     12451,
      8412,
      12217
     ],
@@ -873,13 +874,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "O()"
+    "$expr": "T()"
    },
    "partyBuffs": {
     "$expr": "D()"
    },
    "individualBuffs": {
-    "$expr": "k()"
+    "$expr": "O()"
    },
    "debuffs": {},
    "player": {
