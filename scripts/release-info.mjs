@@ -17,7 +17,9 @@ const DATA = new URL('../src/data/wowsims.json', import.meta.url);
 const REPO = 'wowsims/forever';
 
 async function get(url) {
-  const r = await fetch(url, { headers: { Accept: 'application/vnd.github+json' } });
+  // In GitHub Actions, the workflow's token: GitHub's API allows few anonymous calls per runner.
+  const auth = process.env.GITHUB_TOKEN && url.startsWith('https://api.github.com/') ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {};
+  const r = await fetch(url, { headers: { Accept: 'application/vnd.github+json', ...auth } });
   if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
   return r;
 }

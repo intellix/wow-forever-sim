@@ -34,7 +34,9 @@ const get = async url => {
 const engine = await get('https://www.wowsims.com/forever/lib.wasm.gz');
 // The engine names its own release ("v1.0.69") among other version strings
 // it carries (Go modules…): the one that is a wowsims release tag.
-const tags = new Set((await (await fetch('https://api.github.com/repos/wowsims/forever/tags?per_page=100')).json()).map(t => t.name));
+// In GitHub Actions, the workflow's token: GitHub's API allows few anonymous calls per runner.
+const github = process.env.GITHUB_TOKEN ? { headers: { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } } : {};
+const tags = new Set((await (await fetch('https://api.github.com/repos/wowsims/forever/tags?per_page=100', github)).json()).map(t => t.name));
 const candidates = [...new Set(gunzipSync(engine).toString('latin1').match(/v\d+\.\d+\.\d+/g) ?? [])];
 const version = candidates.find(v => tags.has(v));
 if (!version) throw new Error(`No release tag among the engine's version strings: ${candidates.join(', ')}`);

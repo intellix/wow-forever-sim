@@ -1,5 +1,5 @@
 {
- "source": "https://www.wowsims.com/forever/bundle/spec_entry-BxN_f_FC.entry.js",
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-BeGnzPXJ.entry.js",
  "encounter": {
   "executeProportion20": 0.2,
   "executeProportion35": 0.35,
@@ -950,8 +950,8 @@
     "flaskId": 274274,
     "foodId": 20452,
     "explosiveId": 260814,
-    "mhImbueId": 12643,
-    "ohImbueId": 12404,
+    "mhImbueId": 18262,
+    "ohImbueId": 18262,
     "elixirIds": [
      13452
     ],
