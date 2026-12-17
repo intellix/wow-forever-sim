@@ -49,6 +49,7 @@ import { CommandPalette } from '~/components/CommandPalette';
 import { PageSkeleton } from '~/components/Skeletons';
 import { SkeletonToggle } from '~/components/SkeletonToggle';
 import { Clock, Download } from '~/components/icons';
+import { FAQ, HomeShowcase } from '~/components/HomeShowcase';
 import { FightResults } from '~/components/results/FightResults';
 
 // The page's path can name characters to open: /inquisitor-dave, several
@@ -323,6 +324,7 @@ export default component$(() => {
           </div>
           <h2 class="mb-2.5 mt-5 text-sm font-semibold uppercase tracking-wide text-slate-400">Or start from a class</h2>
           <ClassPicker layout="cards" onPick$={config => openTab(ws, { ...blankTab(ws.homeRegion), config })} />
+          <HomeShowcase />
         </div>
       )}
       {ws.restored && activeTab && (
@@ -511,6 +513,13 @@ const STRUCTURED_DATA = JSON.stringify({
   image: `${SITE}/logo-512.png`,
 });
 
+// The homepage's questions and answers (HomeShowcase), for search results.
+const FAQ_DATA = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: FAQ.map(({ q, a }) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+});
+
 // The homepage, or a character link's page, named after its characters
 // ("Hylobatidae Monkey (EU · PvP)"), each with its one canonical address.
 export const head: DocumentHead = ({ params, url }) => {
@@ -532,10 +541,18 @@ export const head: DocumentHead = ({ params, url }) => {
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: canonical },
-      { property: 'og:image', content: `${SITE}/logo-512.png` },
-      { name: 'twitter:card', content: 'summary' },
+      // The planner itself (public/og.jpg, from the homepage's showcase screenshots).
+      { property: 'og:image', content: `${SITE}/og.jpg` },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
+      { name: 'twitter:card', content: 'summary_large_image' },
     ],
     links: [{ rel: 'canonical', href: canonical }],
-    scripts: characters.length ? [] : [{ type: 'application/ld+json', script: STRUCTURED_DATA }],
+    scripts: characters.length
+      ? []
+      : [
+          { type: 'application/ld+json', script: STRUCTURED_DATA },
+          { type: 'application/ld+json', script: FAQ_DATA },
+        ],
   };
 };
