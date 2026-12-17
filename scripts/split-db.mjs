@@ -36,7 +36,11 @@ function writeCompressed(file, value) {
   const buf = Buffer.from(JSON.stringify(value));
   const br = brotli(buf);
   writeFileSync(`${file}.br`, br);
-  writeFileSync(`${file}.gz`, gzipSync(buf, { level: 9 }));
+  const gz = gzipSync(buf, { level: 9 });
+  // The header names the system it was made on (byte 9: 3 on Linux, 19 on
+  // macOS); always Unix, so a sync gives the same files wherever it runs.
+  gz[9] = 3;
+  writeFileSync(`${file}.gz`, gz);
   return br.length;
 }
 
