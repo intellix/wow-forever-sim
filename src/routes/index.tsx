@@ -47,7 +47,6 @@ import { TIMELINE_HEAD, TIMELINE_TITLE, Timeline } from '~/components/Timeline';
 import { ImportDialog } from '~/components/ImportDialog';
 import { CommandPalette } from '~/components/CommandPalette';
 import { PageSkeleton } from '~/components/Skeletons';
-import { SkeletonToggle } from '~/components/SkeletonToggle';
 import { Clock, Download } from '~/components/icons';
 import { FAQ, HomeShowcase } from '~/components/HomeShowcase';
 import { FightResults } from '~/components/results/FightResults';
@@ -328,8 +327,7 @@ export default component$(() => {
         </div>
       )}
       {ws.restored && activeTab && (
-        // Relative for what's drawn at <main>'s place: the skeleton it fades in
-        // over, and in development the skeleton view (SkeletonToggle).
+        // Relative for what's drawn at <main>'s place: the skeleton it fades in over.
         <div class="relative">
         {/* Always there, only emptied: taking it out would have <main> re-created
             in a production build, its fade in replaying (a flash). */}
@@ -460,7 +458,6 @@ export default component$(() => {
             </div>
           )}
         </main>
-        {import.meta.env.DEV && <SkeletonToggle />}
         </div>
       )}
 
@@ -494,6 +491,8 @@ export default component$(() => {
 
 
       <SiteFooter />
+      {/* Under the footer, on a phone or tablet: room for the Simulation panel's bottom bar. */}
+      {ws.restored && activeTab && <div class="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />}
     </div>
   );
 });

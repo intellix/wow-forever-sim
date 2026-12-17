@@ -12,8 +12,8 @@ import { Bar } from './SkeletonParts';
 //
 // Each panel's skeleton lives beside the panel (GearSkeleton in GearPanel.tsx…)
 // and is built from the panel's own layout classes, so the two can't drift
-// apart; PageSkeleton composes them. Elements marked data-sk="name" in both are
-// compared box by box in development: see SkeletonToggle.
+// apart; PageSkeleton composes them. Elements marked data-sk="name" in both
+// can be compared box by box (the page with and without JavaScript).
 
 // A card of the page skeleton: as tall as that section was last time (its
 // --sk-<name> variable, from src/lib/layoutMemory.ts), else its own content.

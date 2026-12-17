@@ -8,7 +8,7 @@ import { simulateBuild } from '~/lib/simEngine';
 import { describeChange } from '~/lib/describeChange';
 import { HoverStatContext, IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { readAutoSim, writeAutoSim } from '~/lib/collapsed';
-import { Sparkles } from './icons';
+import { ChartBar, Sparkles } from './icons';
 import { Bar, TextBar } from './SkeletonParts';
 
 const FIGHT_LENGTHS = [120, 180, 300, 480];
@@ -116,6 +116,22 @@ export const SimulationPanel = component$(() => {
   const seen = useSignal<{ key: string | null; config: string } | null>(null);
   // A change made while a sim runs: that run is stopped, and one more starts once it has.
   const queued = useSignal(false);
+  // The panel's own Simulate button, and whether it's on screen (else the bottom bar shows).
+  const simButton = useSignal<HTMLButtonElement>();
+  const buttonInView = useSignal(false);
+  // Started at once, not when this panel scrolls into view (the default): the
+  // bar is for while it's out of view.
+  // eslint-disable-next-line qwik/no-use-visible-task -- watches the button's visibility
+  useVisibleTask$(
+    ({ track, cleanup }) => {
+      const el = track(simButton);
+      if (!el) return;
+      const io = new IntersectionObserver(([e]) => (buttonInView.value = e.isIntersecting));
+      io.observe(el);
+      cleanup(() => io.disconnect());
+    },
+    { strategy: 'document-ready' },
+  );
   const running = useSignal<NoSerialize<AbortController>>();
   const tab = activeTabOf(ws);
   if (!tab) return null;
@@ -342,6 +358,7 @@ export const SimulationPanel = component$(() => {
       </div>
 
       <button
+        ref={simButton}
         onClick$={() => runSim(false)}
         disabled={ws.sim.busy || !db.value}
         data-sk="simulation-button"
@@ -483,6 +500,58 @@ export const SimulationPanel = component$(() => {
           </div>
         </div>
       )}
+      {/* Phones and tablets: the DPS and Simulate, always at hand at the
+          bottom of the screen, while this panel's own button is out of view. */}
+      <div
+        class={`fixed inset-x-0 bottom-0 z-30 border-t border-slate-700/80 bg-slate-950/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(0,0,0,0.45)] backdrop-blur-sm transition-transform duration-200 lg:hidden ${
+          buttonInView.value ? 'translate-y-full' : 'translate-y-0'
+        }`}
+        aria-hidden={buttonInView.value ? 'true' : undefined}
+      >
+        <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
+          <button
+            class="min-w-0 flex-1 text-left"
+            onClick$={() => simButton.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            title="To the simulation"
+          >
+            <span class={`block text-xl font-bold leading-tight tabular-nums ${busy ? 'text-amber-300/60' : 'text-amber-300'}`}>
+              {headlineDps !== null ? `${headlineDps.toLocaleString('en-US')} DPS` : '— DPS'}
+            </span>
+            <span
+              class={`block truncate text-[11px] ${busy ? 'text-slate-400' : (dpsDelta ?? 0) > 0 ? 'text-emerald-400' : dpsDelta ? 'text-rose-400' : 'text-slate-400'}`}
+            >
+              {busy
+                ? ws.sim.phase === 'loading'
+                  ? 'Starting the engine…'
+                  : `Simulating… ${ws.sim.progress}%`
+                : dpsDelta
+                  ? `${dpsDelta > 0 ? '▲' : '▼'} ${Math.abs(dpsDelta).toLocaleString('en-US')} vs previous run`
+                  : shown
+                    ? 'average DPS'
+                    : 'not simulated yet'}
+            </span>
+          </button>
+          {/* The fight breakdown, once there is one. */}
+          {result && (
+            <a
+              href="#fight-results"
+              class={`flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-2.5 text-sm text-slate-200 ${busy ? 'opacity-40' : ''}`}
+              title="The full fight breakdown"
+            >
+              <ChartBar class="h-4 w-4 text-sky-400" />
+              Results
+            </a>
+          )}
+          <button
+            onClick$={() => runSim(false)}
+            disabled={ws.sim.busy || !db.value}
+            class="relative shrink-0 overflow-hidden rounded-lg bg-amber-500 px-6 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-60"
+          >
+            {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
+            <span class="relative">{ws.sim.busy ? `${ws.sim.progress}%` : 'Simulate'}</span>
+          </button>
+        </div>
+      </div>
     </section>
   );
 });
