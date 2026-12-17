@@ -23,7 +23,7 @@ import {
 } from '~/lib/wowDb';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
-import { X } from './icons';
+import { Info, X } from './icons';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
@@ -379,6 +379,8 @@ export const ItemPicker = component$<{
   const showFilters = useSignal(false);
   const limit = useSignal(PAGE);
   const results = useSignal<{ items: WowItem[]; total: number; stats: string[] } | null>(null);
+  // The item whose tooltip a tap opened (a touch screen's ⓘ).
+  const info = useSignal<number | null>(null);
   const ws = useContext(WorkspaceContext);
   const sims = useStore<TopSims>({ running: false, done: 0, total: 0, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, error: null });
   const stopSims = useSignal<NoSerialize<AbortController>>();
@@ -542,7 +544,7 @@ export const ItemPicker = component$<{
         <ul class="max-h-80 overflow-y-auto">
           {rows.map(item => (
             <li key={item.id} class="group/row hover:bg-slate-800">
-              <ItemTooltip item={item} side="right" block>
+              <ItemTooltip item={item} side="right" block open={info.value === item.id} onClose$={() => (info.value = null)}>
                 <button onClick$={() => onPick$(item)} class="flex min-w-0 flex-1 items-center gap-2.5 py-1.5 pl-3 text-left">
                   <ItemIcon item={item} size={28} />
                   <span class="min-w-0 flex-1">
@@ -616,6 +618,15 @@ export const ItemPicker = component$<{
                       <span class="block text-[9px] uppercase tracking-wide text-slate-500">ilvl</span>
                     </span>
                   ) : null}
+                </button>
+                {/* A touch screen has no hover: its tooltip, on a tap. */}
+                <button
+                  onClick$={() => (info.value = info.value === item.id ? null : item.id)}
+                  class="ml-1 self-center rounded-sm p-1.5 text-slate-400 hover:text-sky-300 pointer-fine:hidden"
+                  aria-label={`${item.name}: its stats`}
+                  title="Its stats"
+                >
+                  <Info class="h-4 w-4" />
                 </button>
                 <WowheadLink
                   href={wowheadUrl('item', item.id)}

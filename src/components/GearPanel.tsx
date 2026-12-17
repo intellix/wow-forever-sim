@@ -7,7 +7,7 @@ import { WowheadLink } from './WowheadLink';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
 import { ItemPicker } from './ItemPicker';
-import { RotateCcw } from './icons';
+import { Info, RotateCcw } from './icons';
 import { GearPresetSelect } from './PresetBar';
 import { specOf } from '~/lib/specs';
 import { gearScore } from '~/lib/gearScore';
@@ -171,6 +171,8 @@ const GearSlot = component$<{
 }>(({ slotIndex, entry, item, enchant, classId, spec, race, loading, imported, importedLabel, highlight, onChange$ }) => {
   const open = useSignal(false);
   const enchantOpen = useSignal(false);
+  // Its tooltip, opened by a tap (a touch screen's ⓘ).
+  const info = useSignal(false);
 
   const label = SLOT_LABELS[SLOTS[slotIndex]];
   const enchantStats = enchant ? formatStats(enchantStatList(enchant)) : '';
@@ -223,7 +225,7 @@ const GearSlot = component$<{
         </div>
         <div class={NAME_LINE}>
           {item ? (
-            <ItemTooltip item={item} side="left">
+            <ItemTooltip item={item} side="left" open={info.value} onClose$={() => (info.value = false)}>
               <button
                 class="truncate font-medium hover:underline"
                 style={{ color: QUALITY_COLORS[item.quality] ?? '#9d9d97' }}
@@ -240,6 +242,17 @@ const GearSlot = component$<{
             <span class="inline-block h-3.5 w-32 animate-pulse rounded-sm bg-slate-700/70 align-middle" />
           ) : (
             <span class="italic text-slate-500">empty</span>
+          )}
+          {/* A touch screen has no hover: its tooltip, on a tap (no taller than the line). */}
+          {item && (
+            <button
+              onClick$={() => (info.value = !info.value)}
+              class="ml-0.5 shrink-0 rounded-sm px-1 py-0 text-slate-400 hover:text-sky-300 pointer-fine:hidden"
+              aria-label={`${item.name}: its stats`}
+              title="Its stats"
+            >
+              <Info class="h-3.5 w-3.5" />
+            </button>
           )}
           {item && <WowheadLink href={wowheadUrl('item', item.id)} name={item.name} class="ml-0.5 py-0 opacity-0 focus:opacity-100 group-hover/slot:opacity-100 pointer-coarse:opacity-100" />}
         </div>

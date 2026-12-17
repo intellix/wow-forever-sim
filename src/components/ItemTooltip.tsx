@@ -1,4 +1,4 @@
-import { component$, Slot, useSignal, useVisibleTask$ } from '@qwik.dev/core';
+import { component$, Slot, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
 import { displayStats, enchantStatList, itemIconUrl, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
 
 interface ItemTooltipProps {
@@ -8,15 +8,17 @@ interface ItemTooltipProps {
   side?: 'left' | 'right';
   /** Stretch to the container's width (list rows), rather than fit the content. */
   block?: boolean;
-  /** Shown without hovering: the row chosen with the keyboard, say. */
+  /** Shown without hovering: the row chosen with the keyboard, or its ⓘ tapped. */
   open?: boolean;
+  /** Opened by a tap (a touch screen has no hover): a tap on it, or anywhere else, closes it. */
+  onClose$?: QRL<() => void>;
 }
 
 // WoW-style tooltip for an item, an enchant, or both. It is positioned
 // relative to the hovered element (never on top of it) and clamped to the
 // viewport. Repositions while visible so late-loading content (icons) and
 // window resizes don't leave it misplaced.
-export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side = 'right', block = false, open = false }) => {
+export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side = 'right', block = false, open = false, onClose$ }) => {
   const show = useSignal(false);
   const ready = useSignal(false);
   const anchorRef = useSignal<HTMLElement>();
@@ -44,7 +46,12 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
       }
       // Prefer aligning tops; keep the box on screen vertically.
       let top = anchor.top;
-      if (top + tip.height > window.innerHeight - 8) top = window.innerHeight - tip.height - 8;
+      if (left < 8 || left + tip.width > window.innerWidth - 8) {
+        // No room either side (a phone): centred, under the anchor (else over it).
+        left = Math.max(8, (window.innerWidth - tip.width) / 2);
+        top = anchor.bottom + gap;
+        if (top + tip.height > window.innerHeight - 8) top = anchor.top - tip.height - gap;
+      } else if (top + tip.height > window.innerHeight - 8) top = window.innerHeight - tip.height - 8;
       top = Math.max(8, top);
 
       tipRef.value.style.left = `${left}px`;
@@ -73,14 +80,20 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
     <div
       ref={anchorRef}
       class={`relative min-w-0 max-w-full ${block ? 'flex w-full' : 'inline-flex'}`}
-      onMouseEnter$={() => (show.value = true)}
+      // A mouse's hover; a touch screen's taps fake one, which it ignores (it has ⓘ buttons).
+      onMouseEnter$={() => {
+        if (!matchMedia('(pointer: coarse)').matches) show.value = true;
+      }}
       onMouseLeave$={() => (show.value = false)}
     >
       <Slot />
+      {/* Opened by a tap: a tap anywhere closes it, and does nothing else. */}
+      {open && onClose$ && <div class="fixed inset-0 z-40" onClick$={onClose$} />}
       {(show.value || open) && (
         <div
           ref={tipRef}
-          class={`pointer-events-none fixed z-50 w-72 rounded-lg border border-sky-900 bg-slate-950/95 p-3 text-xs leading-relaxed shadow-2xl shadow-black/60 ${ready.value ? 'visible' : 'invisible'}`}
+          onClick$={open && onClose$ ? onClose$ : undefined}
+          class={`fixed z-50 w-72 max-w-[calc(100vw-16px)] rounded-lg border border-sky-900 bg-slate-950/95 p-3 text-xs leading-relaxed shadow-2xl shadow-black/60 ${open && onClose$ ? '' : 'pointer-events-none'} ${ready.value ? 'visible' : 'invisible'}`}
         >
           {item && (
             <div class="flex gap-3">
