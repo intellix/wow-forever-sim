@@ -4,6 +4,7 @@ import { simulateBuild } from '~/lib/simEngine';
 import { classCrest, specIcon, specOf } from '~/lib/specs';
 import { CLASS_COLORS, CLASS_NAMES, MAX_LEVEL, RULESETS } from '~/lib/types';
 import { getItemDb, spellIconUrl } from '~/lib/wowDb';
+import { gearScore } from '~/lib/gearScore';
 import { withSpec } from '~/lib/workspace';
 import type { GuildMember, GuildRoster } from '~/lib/guild';
 import { Brand } from './Brand';
@@ -27,6 +28,8 @@ interface MemberResult {
   specKey?: string;
   specName?: string;
   ilvl?: number;
+  /** GearScore (src/lib/gearScore.ts). */
+  gs?: number;
   ruleset?: string;
   note?: string;
 }
@@ -91,8 +94,7 @@ export const GuildPage = component$<{ roster: GuildRoster }>(({ roster }) => {
         return;
       }
       const db = await getItemDb();
-      const levels = config.gear.flatMap(e => (e ? [db.itemsById.get(e.id)?.ilvl ?? 0] : [])).filter(Boolean);
-      const ilvl = levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : undefined;
+      const worn = gearScore(config.gear.map(e => (e ? db.itemsById.get(e.id) : null)), config.classId);
       state.results = { ...state.results, [m.slug]: { status: 'running', phase: 'sim', progress: 0 } };
       const result = await simulateBuild(config, { iterations: ITERATIONS }, p => {
         const r = state.results[m.slug];
@@ -105,7 +107,8 @@ export const GuildPage = component$<{ roster: GuildRoster }>(({ roster }) => {
         dpsHigh: result.dpsHigh,
         specKey: spec.key,
         specName: spec.name,
-        ilvl,
+        ilvl: worn?.ilvl,
+        gs: worn?.score,
         ruleset,
       });
     } catch (e) {
@@ -286,10 +289,16 @@ export const GuildPage = component$<{ roster: GuildRoster }>(({ roster }) => {
                           <span class="text-slate-400">{r.specName}</span>
                         </>
                       )}
+                      {r?.gs !== undefined && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span title="GearScore, as the TacoTip and GearScoreLite addons count it">GS {r.gs.toLocaleString('en-US')}</span>
+                        </>
+                      )}
                       {r?.ilvl && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span>ilvl {r.ilvl}</span>
+                          <span title="Average item level of the gear worn">ilvl {r.ilvl}</span>
                         </>
                       )}
                     </span>

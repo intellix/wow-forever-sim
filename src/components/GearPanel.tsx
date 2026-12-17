@@ -10,6 +10,7 @@ import { ItemPicker } from './ItemPicker';
 import { RotateCcw } from './icons';
 import { GearPresetSelect } from './PresetBar';
 import { specOf } from '~/lib/specs';
+import { gearScore } from '~/lib/gearScore';
 import { Bar, PresetSkeleton, TextBar } from './SkeletonParts';
 
 interface GearPanelProps {
@@ -35,6 +36,9 @@ const GROUP_STARTS = new Set([10, 12, 14]);
 // The panel's layout, shared with GearSkeleton so the two stay the same shape.
 const HEAD = 'mb-3 flex min-h-9 items-center justify-between gap-4';
 const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-400';
+// One line at any width (it's what the skeleton has): cut short on a narrow phone.
+const SUBTITLE = 'mt-0.5 truncate text-xs text-slate-500';
+const HEAD_TEXT = 'min-w-0';
 const GRID = 'grid grid-cols-1 gap-x-6 sm:grid-cols-2';
 const RULE = 'my-2.5 h-px bg-slate-700/25 sm:col-span-2';
 const ROW = 'relative flex items-center gap-3 rounded-lg px-2 py-1.5';
@@ -338,6 +342,9 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
   // The imported entry per slot, when there's an import to compare with.
   const importedAt = (i: number): GearEntry | null | undefined => (imported ? (imported.gear[i] ?? null) : undefined);
   const changed = SLOTS.filter((_, i) => slotChange(config.gear[i] ?? null, importedAt(i))).length;
+  // Once every item is in: half-loaded gear would show a low number first.
+  const items = SLOTS.map((_, i) => (config.gear[i] ? db.value?.itemsById.get(config.gear[i]!.id) : null));
+  const worn = items.every((it, i) => it || !config.gear[i] || isAbsentItem(config.gear[i]!.id)) ? gearScore(items, config.classId) : null;
   const describe = (e: GearEntry | null | undefined) => {
     if (!e) return 'empty slot';
     const name = db.value?.itemsById.get(e.id)?.name ?? `item #${e.id}`;
@@ -348,14 +355,29 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
   return (
     <div class="relative">
       <div class={HEAD} data-sk="gear-head">
-        <h3 class={TITLE}>
-          Gear {className && <span class="font-normal normal-case text-slate-500">· {className}</span>}
-          {changed > 0 && (
-            <span class="ml-2 font-normal normal-case tracking-normal text-amber-300/90" title="Slots that differ from the imported gear; hover one to revert it">
-              · {changed} changed from import
-            </span>
-          )}
-        </h3>
+        <div class={HEAD_TEXT}>
+          <h3 class={TITLE}>
+            Gear {className && <span class="font-normal normal-case text-slate-500">· {className}</span>}
+            {changed > 0 && (
+              <span class="ml-2 font-normal normal-case tracking-normal text-amber-300/90" title="Slots that differ from the imported gear; hover one to revert it">
+                · {changed} changed from import
+              </span>
+            )}
+          </h3>
+          {/* The gear's GearScore and item level, its own line (so the header is one height at any width). */}
+          <div class={SUBTITLE}>
+            {worn ? (
+              <span title="GearScore as the TacoTip and GearScoreLite addons count it, and the average item level of the gear worn">
+                GearScore <span class="font-semibold tabular-nums text-amber-200">{worn.score.toLocaleString('en-US')}</span> · ilvl{' '}
+                <span class="tabular-nums text-slate-300">{worn.ilvl}</span>
+              </span>
+            ) : config.gear.some(Boolean) ? (
+              <TextBar class="w-40" />
+            ) : (
+              'No gear yet'
+            )}
+          </div>
+        </div>
         <Pending delay={120} fallback$={() => <PresetSkeleton />}>
           <GearPresetSelect config={config} imported={imported} onApplyGear$={items => onChange$(items)} />
         </Pending>
@@ -411,9 +433,14 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, onChang
 export const GearSkeleton = () => (
   <div class="relative">
     <div class={HEAD} data-sk="gear-head">
-      <h3 class={TITLE}>
-        <TextBar class="w-28" />
-      </h3>
+      <div class={HEAD_TEXT}>
+        <h3 class={TITLE}>
+          <TextBar class="w-28" />
+        </h3>
+        <div class={SUBTITLE}>
+          <TextBar class="w-40" />
+        </div>
+      </div>
       <PresetSkeleton />
     </div>
     <div class={GRID}>
