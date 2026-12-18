@@ -1,12 +1,14 @@
-import { component$ } from '@qwik.dev/core';
+import { component$, useStyles$ } from '@qwik.dev/core';
 import { DocumentHeadTags, RouterOutlet, useQwikRouter } from '@qwik.dev/router';
 
-import './global.css';
+// Inlined into the page (useStyles$), not a stylesheet the first paint waits for.
+import styles from './global.css?inline';
 import wordmarkFont from './media/cinzel-700-wordmark.woff2?url';
 import { LAYOUT_SCRIPT } from './lib/layoutMemory';
 
 export default component$(() => {
   useQwikRouter();
+  useStyles$(styles);
 
   return (
     <>
