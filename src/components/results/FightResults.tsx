@@ -6,7 +6,7 @@
 // time spent casting it.
 
 import { component$, useContext, useSignal, useVisibleTask$, type Signal } from '@qwik.dev/core';
-import { ItemDbContext, NamesVersionContext } from '~/lib/workspace';
+import { ItemDbContext, NamesVersionContext, WorkspaceContext } from '~/lib/workspace';
 import { ensureSpellNames } from '~/lib/wowDb';
 import type { ActionRow, AuraRow, SimResult } from '~/lib/simEngine';
 import { ChartBar } from '../icons';
@@ -451,6 +451,7 @@ export const FightResults = component$<{ result: SimResult }>(props => {
   const tab = useSignal<Tab>('Damage');
   const db = useContext(ItemDbContext);
   const namesVersion = useContext(NamesVersionContext);
+  const ws = useContext(WorkspaceContext);
 
   // Spells the item database can't name (pets' abilities…) are looked up.
   // eslint-disable-next-line qwik/no-use-visible-task -- browser-only lookups
@@ -474,10 +475,21 @@ export const FightResults = component$<{ result: SimResult }>(props => {
   const totalDamage = result.actions.reduce((s, a) => s + a.damage, 0);
   const autoDamage = result.actions.filter(a => a.otherId === 'OtherActionAttack' || a.otherId === 'OtherActionShoot').reduce((s, a) => s + a.damage, 0);
   const petDamage = result.actions.filter(a => a.pet).reduce((s, a) => s + a.damage, 0);
+  // A part this result doesn't have (one restored after a reload has no
+  // fight log): a new simulation brings it, from right here (the Simulation
+  // panel runs it, as the header's Simulate does).
   const needsRun = (what: string) => (
-    <p class="rounded-lg border border-dashed border-slate-700 px-3 py-6 text-center text-xs text-slate-500">
-      {what} — run a new simulation to see it.
-    </p>
+    <div class="rounded-lg border border-dashed border-slate-700 px-3 py-6 text-center text-xs text-slate-500">
+      <p>{what} — run a new simulation to see it.</p>
+      <button
+        onClick$={() => ws.simRequests++}
+        disabled={ws.sim.busy}
+        class="relative mt-3 overflow-hidden rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-70"
+      >
+        {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
+        <span class="relative">{ws.sim.busy ? `Simulating… ${ws.sim.progress}%` : 'Simulate'}</span>
+      </button>
+    </div>
   );
 
   return (
