@@ -28,7 +28,8 @@ import { useConfirm } from "./ConfirmDialog";
 export const AppHeader = component$<{ placeholder?: "loading" | "fading" | "none" }>(({ placeholder = "none" }) => {
   const ws = useContext(WorkspaceContext);
   // A page naming characters (/hreta-theal-eu) is the planner, even before any script runs.
-  const characterPage = !!useLocation().params.characters;
+  const params = useLocation().params;
+  const characterPage = !!params.characters || !!params.spec;
   const activeTab = activeTabOf(ws);
   // Its DPS headline, the same as the Simulation panel's.
   const headline = activeTab ? tabHeadline(activeTab, ws.sim) : null;

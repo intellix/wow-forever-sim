@@ -12,8 +12,10 @@ import FightTimeline from '~/media/showcase/fight-timeline.webp?w=600;1000;1500;
 import Gold from '~/media/showcase/gold.webp?w=400;700;1000;1500&quality=82&jsx';
 import Guild from '~/media/showcase/guild.webp?w=600;1000;1500;2000&quality=82&jsx';
 import Palette from '~/media/showcase/palette.webp?w=400;700;1000;1500&quality=82&jsx';
-import { SPECS } from '~/lib/specs';
-import { CLASS_NAMES } from '~/lib/types';
+import { SPECS, classCrest, specIcon, type SpecKey } from '~/lib/specs';
+import { SPEC_PAGES, specPagePath } from '~/lib/specPages';
+import { spellIconUrl } from '~/lib/wowDb';
+import { CLASS_COLORS, CLASS_NAMES } from '~/lib/types';
 import { PRICES_CREDIT } from '~/lib/prices';
 
 // Every spec that can be simulated, by class: "Warrior (Fury/Arms, Protection)…".
@@ -211,6 +213,31 @@ export const HomeShowcase = () => (
         );
       })}
     </div>
+
+    {/* A page per spec (/sim/<spec>/): a new build of it, and its presets. */}
+    <section class="mt-16 sm:mt-24">
+      <h2 class="text-center text-lg font-semibold tracking-tight text-slate-100">A simulator for every spec</h2>
+      <ul class="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        {SPEC_PAGES.map(p => {
+          const icon = specIcon(p.key as SpecKey) ?? classCrest(p.classId);
+          return (
+            <li key={p.slug}>
+              <a
+                href={specPagePath(p)}
+                class="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-800/30 px-3 py-2.5 text-sm font-medium hover:border-slate-600"
+                style={{ color: CLASS_COLORS[p.classId] }}
+              >
+                {icon && <img src={spellIconUrl(icon)} alt="" width={24} height={24} loading="lazy" class="h-6 w-6 shrink-0 rounded-md" />}
+                <span class="min-w-0">
+                  <span class="block truncate">{p.label}</span>
+                  <span class="block text-[11px] font-normal text-slate-500">simulator</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
 
     <section class="mt-16 sm:mt-24">
       <h2 class="text-center text-lg font-semibold tracking-tight text-slate-100">And the rest</h2>

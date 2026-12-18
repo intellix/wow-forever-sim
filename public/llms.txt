@@ -9,7 +9,9 @@ There is no account: characters and builds are kept in the visitor's browser, an
 - [Home](https://sweatysim.com/): what the planner does, importing a character, starting from any class, and questions people ask
 - [A character](https://sweatysim.com/hylobatidae-monkey-eu-pvp/): `/<first>-<last>[-<region>][-<ruleset>]/` opens that Armory character in the planner. Region is `us` (the default), `eu`, `kr` or `tw`; ruleset is `pve` (the default), `pvp`, `rp`, `rppvp` or `hardcore`. Several characters, comma-separated, open as tabs: `/name-one-eu,name-two/`
 - [A guild](https://sweatysim.com/guild/eu/invictus-reborn/): `/guild/<region>/<guild-name>/` lists a guild's members from Blizzard, and simulates every level 60 member with the gear they wear now
-- [Sitemap](https://sweatysim.com/sitemap.xml): the homepage and example characters
+- A spec: `/sim/<spec>/` opens a new build of that spec, with its preset gear sets, talent builds and rotations listed under the planner:
+  [Arms / Fury Warrior](https://sweatysim.com/sim/warrior/), [Protection Warrior](https://sweatysim.com/sim/protection-warrior/), [Retribution Paladin](https://sweatysim.com/sim/retribution-paladin/), [Protection Paladin](https://sweatysim.com/sim/protection-paladin/), [Hunter](https://sweatysim.com/sim/hunter/), [Rogue](https://sweatysim.com/sim/rogue/), [Shadow Priest](https://sweatysim.com/sim/shadow-priest/), [Elemental Shaman](https://sweatysim.com/sim/elemental-shaman/), [Enhancement Shaman](https://sweatysim.com/sim/enhancement-shaman/), [Mage](https://sweatysim.com/sim/mage/), [Warlock](https://sweatysim.com/sim/warlock/), [Balance Druid](https://sweatysim.com/sim/balance-druid/), [Feral (Cat) Druid](https://sweatysim.com/sim/feral-druid/), [Feral (Bear) Druid](https://sweatysim.com/sim/bear-druid/)
+- [Sitemap](https://sweatysim.com/sitemap.xml): the homepage, each spec's page and example characters
 
 ## What it does
 

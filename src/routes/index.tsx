@@ -49,6 +49,8 @@ import { CommandPalette } from '~/components/CommandPalette';
 import { PageSkeleton } from '~/components/Skeletons';
 import { Clock, Download } from '~/components/icons';
 import { FAQ, HomeShowcase } from '~/components/HomeShowcase';
+import { SpecAbout } from '~/components/SpecAbout';
+import { specPageBySlug } from '~/lib/specPages';
 import { FightResults } from '~/components/results/FightResults';
 
 // The page's path can name characters to open: /inquisitor-dave, several
@@ -72,6 +74,8 @@ export default component$(() => {
   const location = useLocation();
   const homeRegion = useHomeRegion();
   const links = parseCharacterLinks(location.params.characters);
+  // A spec's page (/sim/mage/): a new build of it.
+  const specPage = specPageBySlug(location.params.spec);
 
   // Tabs live in this browser, so the server renders none; they're restored
   // as soon as the page runs.
@@ -140,7 +144,7 @@ export default component$(() => {
   // without a tab are imported, in the link's order).
   // True while a link's characters (or a shared build) are still on their
   // way: the planner's skeleton shows meanwhile, never the homepage.
-  const linking = useSignal(links.length > 0);
+  const linking = useSignal(links.length > 0 || !!specPage);
   // Skeleton to content: for a moment both are drawn, the skeleton fading out
   // under the content fading in, so there's never an empty frame between them.
   // True while the skeleton shows (it does at first), and briefly after.
@@ -177,6 +181,15 @@ export default component$(() => {
         window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
       } else if (window.location.hash.includes('build=')) {
         ws.error = "This share link didn't open: it may have been cut short when it was copied.";
+      }
+
+      // A spec's page: its build, the one already open (no character) else a new one.
+      if (specPage && !shared) {
+        const open = ws.tabs.find(t => !t.characterName && t.config.spec === specPage.key);
+        if (open) ws.activeKey = open.key;
+        else openTab(ws, { ...blankTab(ws.homeRegion), config: await blankConfigFor(specPage.key) });
+        linking.value = false;
+        return;
       }
 
       if (!links.length) {
@@ -496,6 +509,8 @@ export default component$(() => {
       )}
 
 
+      {/* A spec's page: its own words, under the planner (for search). */}
+      {specPage && <SpecAbout />}
       <SiteFooter />
       {/* Under the footer, on a phone or tablet: room for the Simulation panel's bottom bar. */}
       {ws.restored && activeTab && <div class="h-[calc(4.5rem+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />}
