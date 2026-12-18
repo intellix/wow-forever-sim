@@ -1,0 +1,33 @@
+# Sweaty Sim
+
+> Sweaty Sim (https://sweatysim.com) is a free DPS simulator and gear planner for World of Warcraft: Forever. It imports a character from the WoW Forever Armory, simulates its damage with wowsims' open-source engine (thousands of fights, in the browser), and shows what each change of gear, enchant, talent or rotation does to its DPS.
+
+There is no account: characters and builds are kept in the visitor's browser, and a share link carries a whole build. The planner runs in the browser (JavaScript), so its pages hold little text of their own; this file and the homepage describe it.
+
+## Pages
+
+- [Home](https://sweatysim.com/): what the planner does, importing a character, starting from any class, and questions people ask
+- [A character](https://sweatysim.com/hylobatidae-monkey-eu-pvp/): `/<first>-<last>[-<region>][-<ruleset>]/` opens that Armory character in the planner. Region is `us` (the default), `eu`, `kr` or `tw`; ruleset is `pve` (the default), `pvp`, `rp`, `rppvp` or `hardcore`. Several characters, comma-separated, open as tabs: `/name-one-eu,name-two/`
+- [A guild](https://sweatysim.com/guild/eu/invictus-reborn/): `/guild/<region>/<guild-name>/` lists a guild's members from Blizzard, and simulates every level 60 member with the gear they wear now
+- [Sitemap](https://sweatysim.com/sitemap.xml): the homepage and example characters
+
+## What it does
+
+- Imports gear, enchants, talents (both specs, with dual spec), race and professions from the Armory, which updates when a character logs out
+- Simulates every damage-dealing spec (Warrior, Paladin, Hunter, Rogue, Shadow Priest, Elemental and Enhancement Shaman, Mage, Warlock, Balance and Feral Druid, and the tank specs) at level 60 against a level 63 raid boss
+- Ranks items for a slot by the spec's stat weights, and "Sim top 10" simulates the build with each of the ten in turn, ranking them by DPS
+- Shows only the weapons and armor a class can use, GearScore and average item level, and what crafted gear costs in gold at the character's auction house
+- Keeps a progress timeline of every simulation, with what changed and the DPS it gained or lost
+- Breaks a fight down: damage by spell, casts, crits and misses, buff and debuff uptimes, mana, a cast-by-cast timeline and the combat log
+
+## Data
+
+- [wowsims/forever](https://github.com/wowsims/forever): the simulation engine, item database, talent trees and presets (MIT licensed), synced as wowsims releases them
+- WoW Forever Armory and Blizzard's Game Data API: characters, talent groups and guild rosters
+- [Wowhead](https://www.wowhead.com/forever/): items the wowsims database lacks, and item and spell links
+- [Umbral Market](https://umbralmarket.com/forever): auction house prices, about hourly
+
+## Optional
+
+- [Example: Xaryu](https://sweatysim.com/xaryu-forever-pvp/): a featured character (US, PvP)
+- [Example: Pikaboo](https://sweatysim.com/pikaboo-themove-pvp/): a featured character (US, PvP)
