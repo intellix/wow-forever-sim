@@ -20,7 +20,7 @@
     "qwik": "qwik",
     "serve": "wrangler dev",
     "start": "vite --open --mode ssr",
-    "sync:wowsims": "node scripts/sync-wowsims.mjs && node scripts/extract-presets.mjs && node scripts/extract-talents.mjs && node scripts/extract-weights.mjs",
+    "sync:wowsims": "node scripts/sync-wowsims.mjs",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
