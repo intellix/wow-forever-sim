@@ -25,7 +25,9 @@ const Card = ({ name, children }: { name: string; children: any }) => (
 
 /** The whole planner's shape, while this browser's tabs are restored: each panel's own skeleton. */
 export const PageSkeleton = () => (
-  <main class="mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_380px]" aria-busy="true" aria-label="Loading your characters">
+  <main class="mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6" aria-busy="true" aria-label="Loading your characters">
+    {/* The two columns, a grid of their own, as on the page. */}
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
     <div class="space-y-6">
       <Card name="gear">
         <GearSkeleton />
@@ -47,8 +49,9 @@ export const PageSkeleton = () => (
         <TimelineSkeleton />
       </Card>
     </div>
-    {/* Fight results, across both columns: only when there were some last time. */}
-    <div class="lg:col-span-2" style={{ display: 'var(--sk-results-display, none)' }}>
+    </div>
+    {/* Fight results, under both columns: only when there were some last time. */}
+    <div style={{ display: 'var(--sk-results-display, none)' }}>
       <Card name="results">
         <Bar class="h-4 w-28" />
       </Card>

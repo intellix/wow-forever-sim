@@ -1,4 +1,4 @@
-import { component$, useContext, useSignal } from "@qwik.dev/core";
+import { component$, useContext, useSignal, useVisibleTask$ } from "@qwik.dev/core";
 import { useLocation } from "@qwik.dev/router";
 import { copyShareLink } from "~/lib/localStore";
 import { beforeSwitch } from "~/lib/scrollAnchor";
@@ -12,8 +12,9 @@ import {
   tabLabel,
   tabTitle,
   armoryAgeNote,
+  tabHeadline,
 } from "~/lib/workspace";
-import { Check, Download, Link, Search, X } from "./icons";
+import { ChartBar, Check, Download, Link, Search, X } from "./icons";
 import { Brand } from "./Brand";
 import { useConfirm } from "./ConfirmDialog";
 
@@ -29,11 +30,29 @@ export const AppHeader = component$<{ placeholder?: "loading" | "fading" | "none
   // A page naming characters (/hreta-theal-eu) is the planner, even before any script runs.
   const characterPage = !!useLocation().params.characters;
   const activeTab = activeTabOf(ws);
+  // Its DPS headline, the same as the Simulation panel's.
+  const headline = activeTab ? tabHeadline(activeTab, ws.sim) : null;
   const copied = useSignal(false);
+  // Its height, as --header-h (more tabs wrap onto more lines): what sits
+  // under it, sticky (the planner's right column), keeps clear of it.
+  const headerRef = useSignal<HTMLElement>();
+  // eslint-disable-next-line qwik/no-use-visible-task -- measures the header
+  useVisibleTask$(
+    ({ track, cleanup }) => {
+      const el = track(headerRef);
+      if (!el) return;
+      const set = () => document.documentElement.style.setProperty("--header-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+      set();
+      const ro = new ResizeObserver(set);
+      ro.observe(el);
+      cleanup(() => ro.disconnect());
+    },
+    { strategy: "document-ready" },
+  );
   const confirm = useConfirm();
 
   return (
-    <header class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm">
+    <header ref={headerRef} class="sticky top-0 z-40 border-b border-slate-800 bg-slate-950/80 backdrop-blur-sm">
       <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:gap-4">
         <Brand />
 
@@ -174,6 +193,45 @@ export const AppHeader = component$<{ placeholder?: "loading" | "fading" | "none
             Import
             <Download class="h-3 w-3" />
           </button>
+          {/* Wide screens: the open tab's DPS and Simulate, at the right of the
+              tabs, once the Simulation panel's own are out of view (a phone has
+              its bar at the bottom). One line, the tabs' height; hidden, it
+              keeps its place, so it moves nothing either way. */}
+          {ws.restored && activeTab && headline && (
+            <div
+              class={`ml-auto hidden h-7 items-center gap-2 transition-opacity duration-200 lg:flex ${ws.simButtonInView ? "pointer-events-none opacity-0" : "opacity-100"}`}
+              aria-hidden={ws.simButtonInView ? "true" : undefined}
+            >
+              <span class="flex items-baseline gap-2 pr-1" title={headline.dpsDelta ? "Average DPS, and the change from the previous run of this fight" : "Average DPS"}>
+                <span class={`text-sm font-bold tabular-nums ${ws.sim.busy ? "text-amber-300/60" : "text-amber-300"}`}>
+                  {headline.headlineDps !== null ? `${headline.headlineDps.toLocaleString("en-US")} DPS` : "— DPS"}
+                </span>
+                {!ws.sim.busy && headline.dpsDelta ? (
+                  <span class={`text-[11px] font-semibold tabular-nums ${headline.dpsDelta > 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                    {headline.dpsDelta > 0 ? "▲" : "▼"} {Math.abs(headline.dpsDelta).toLocaleString("en-US")}
+                  </span>
+                ) : null}
+              </span>
+              {headline.result && (
+                <a
+                  href="#fight-results"
+                  class={`flex h-7 items-center gap-1.5 rounded-lg border border-slate-600 px-2.5 text-xs text-slate-200 hover:border-sky-600 hover:text-sky-300 ${ws.sim.busy ? "opacity-40" : ""}`}
+                  title="The full fight breakdown"
+                >
+                  <ChartBar class="h-3.5 w-3.5 text-sky-400" />
+                  Results
+                </a>
+              )}
+              <button
+                onClick$={() => ws.simRequests++}
+                disabled={ws.sim.busy}
+                class="relative h-7 overflow-hidden rounded-lg bg-amber-500 px-4 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-70"
+              >
+                {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
+                <span class="relative">{ws.sim.busy ? `Simulating… ${ws.sim.progress}%` : "Simulate"}</span>
+              </button>
+            </div>
+          )}
         </nav>
       </div>
     </header>

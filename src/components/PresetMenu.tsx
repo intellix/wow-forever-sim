@@ -51,6 +51,7 @@ export const PresetMenu = component$<{
   const query = useSignal('');
   const highlight = useSignal(0);
   const searchRef = useSignal<HTMLInputElement>();
+  const panelRef = useSignal<HTMLElement>();
   useOnDocument(
     'keydown',
     $((e: KeyboardEvent) => {
@@ -85,6 +86,9 @@ export const PresetMenu = component$<{
           highlight.value = 0;
           const focus = (tries: number) => (searchRef.value ? searchRef.value.focus() : tries && requestAnimationFrame(() => focus(tries - 1)));
           requestAnimationFrame(() => focus(10));
+          // Inside something that scrolls (the planner's sticky right column), the
+          // list scrolls into view rather than opening cut off at its bottom.
+          requestAnimationFrame(() => requestAnimationFrame(() => panelRef.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })));
         }}
         title={title}
         class={`flex items-center gap-2 ${trigger}`}
@@ -101,7 +105,7 @@ export const PresetMenu = component$<{
       {open.value && (
         <>
           <div class="fixed inset-0 z-30" onClick$={() => (open.value = false)} />
-          <div class={`absolute top-full z-40 mt-1 overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-2xl ${panel}`}>
+          <div ref={panelRef} class={`absolute top-full z-40 mt-1 overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-2xl ${panel}`}>
             {searchable && (
               <input
                 ref={searchRef}

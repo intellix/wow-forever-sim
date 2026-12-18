@@ -85,6 +85,9 @@ export default component$(() => {
     showBlank: false,
     showPalette: false,
     restored: false,
+    simRequests: 0,
+    // Until it's known: the header's DPS stays hidden rather than flash.
+    simButtonInView: true,
     homeRegion: homeRegion.value,
   }));
   useContextProvider(WorkspaceContext, ws);
@@ -338,7 +341,10 @@ export default component$(() => {
           {crossfade.value && <PageSkeleton />}
         </div>
         {/* Relative, so it's drawn over the skeleton above. */}
-        <main class="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in lg:grid-cols-[minmax(0,1fr)_380px]">
+        <main class="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in">
+          {/* The two columns, a grid of their own: the right one's stickiness
+              ends with them, not over the fight results under both. */}
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           {/* Left column: build editing */}
           <div class="space-y-6">
             <section data-scroll-anchor="gear" data-sk="gear" class="rounded-xl border border-slate-800 bg-slate-800/40 p-5">
@@ -402,7 +408,9 @@ export default component$(() => {
             </section>
           </div>
 
-          {/* Right column: simulation, settings + timeline */}
+          {/* Right column: simulation, settings + timeline. On a wide screen the
+              Simulation panel stays in view (SimulationPanel), so a change down
+              the left shows its DPS; the rest scrolls with the page. */}
           <div class="space-y-6">
             <SimulationPanel />
 
@@ -452,11 +460,9 @@ export default component$(() => {
             </section>
           </div>
 
-          {activeTab.simResult && (
-            <div class="lg:col-span-2">
-              <FightResults result={activeTab.simResult} />
-            </div>
-          )}
+          </div>
+
+          {activeTab.simResult && <FightResults result={activeTab.simResult} />}
         </main>
         </div>
       )}

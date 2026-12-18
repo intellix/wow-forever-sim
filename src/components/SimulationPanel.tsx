@@ -3,10 +3,10 @@ import { gearStats, statsForRole } from '~/lib/statsEngine';
 import { specOf } from '~/lib/specs';
 import { gearLoaded } from '~/lib/wowDb';
 import { MAX_LEVEL, simSettingsOf } from '~/lib/types';
-import { encounterKey, encounterLabel, formatFightLength, previousComparable, sameSetup } from '~/lib/runs';
+import { formatFightLength, sameSetup } from '~/lib/runs';
 import { simulateBuild } from '~/lib/simEngine';
 import { describeChange } from '~/lib/describeChange';
-import { HoverStatContext, IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
+import { HoverStatContext, IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain, tabHeadline } from '~/lib/workspace';
 import { readAutoSim, writeAutoSim } from '~/lib/collapsed';
 import { ChartBar, Sparkles } from './icons';
 import { Bar, TextBar } from './SkeletonParts';
@@ -120,13 +120,21 @@ export const SimulationPanel = component$(() => {
   const simButton = useSignal<HTMLButtonElement>();
   const buttonInView = useSignal(false);
   // Started at once, not when this panel scrolls into view (the default): the
-  // bar is for while it's out of view.
+  // bar is for while it's out of view. Under the sticky header counts as out
+  // of view. Shared (ws.simButtonInView): the header's DPS shows while it isn't.
   // eslint-disable-next-line qwik/no-use-visible-task -- watches the button's visibility
   useVisibleTask$(
     ({ track, cleanup }) => {
       const el = track(simButton);
       if (!el) return;
-      const io = new IntersectionObserver(([e]) => (buttonInView.value = e.isIntersecting));
+      const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--header-h')) || 0;
+      const io = new IntersectionObserver(
+        ([e]) => {
+          buttonInView.value = e.isIntersecting;
+          ws.simButtonInView = e.isIntersecting;
+        },
+        { rootMargin: `-${Math.round(header)}px 0px 0px 0px` },
+      );
       io.observe(el);
       cleanup(() => io.disconnect());
     },
@@ -160,26 +168,9 @@ export const SimulationPanel = component$(() => {
         })
         .filter(r => r.now || r.was)
     : [];
-  const result = tab.simResult;
-  // The baseline isn't a result until it's simulated.
-  const lastSimIdx = tab.runs.map(r => !r.pending).lastIndexOf(true);
-  const latest = lastSimIdx >= 0 ? tab.runs[lastSimIdx] : null;
-  // Headline: the fresh or stored result, else the latest run's numbers (runs
-  // saved before results were stored have no breakdown).
-  const shown = result ?? latest;
-  // Where the shown result sits in the timeline (runs.length: not saved).
-  const shownIdx = result ? (tab.simResultRunId ? tab.runs.findIndex(r => r.id === tab.simResultRunId) : tab.runs.length) : lastSimIdx;
-  const shownRun = shownIdx >= 0 ? tab.runs[shownIdx] : undefined;
-  const shownEncounter = result?.encounter ?? (shownRun ? { key: encounterKey(shownRun.config), label: encounterLabel(shownRun.config) } : null);
-  // "vs previous run" only compares against a run of the same encounter: a
-  // 2-minute and a 3-minute fight differ in DPS with nothing else changed.
-  const compareTo = shownEncounter ? previousComparable(tab.runs, shownEncounter.key, shownIdx) : null;
+  // The headline (the header's too): src/lib/workspace.ts.
+  const { result, shown, shownEncounter, headlineDps, dpsDelta } = tabHeadline(tab, ws.sim);
   const fightLength = simSettingsOf(tab.config).fightLengthSec;
-  // Until the first estimate arrives, keep the previous number (dimmed).
-  const headlineDps = busy ? (ws.sim.liveDps ?? shown?.dps ?? null) : (shown?.dps ?? null);
-  // Only the finished result is compared: the live estimate wobbles by a DPS
-  // or two each batch, which made the comparison flicker.
-  const dpsDelta = !busy && headlineDps !== null && compareTo ? headlineDps - compareTo.dps : null;
 
   // One simulation of the active character: a click, or an automatic run
   // after a change (Auto). Returns when it's done.
@@ -273,6 +264,17 @@ export const SimulationPanel = component$(() => {
     }
   });
 
+  // The header's Simulate (on a wide screen): a request, counted up. Watched
+  // from the start, not once this panel scrolls into view.
+  // eslint-disable-next-line qwik/no-use-visible-task -- runs the engine in the browser
+  useVisibleTask$(
+    ({ track }) => {
+      const asked = track(() => ws.simRequests);
+      if (asked && !ws.sim.busy) runSim(false);
+    },
+    { strategy: 'document-ready' },
+  );
+
   // Auto: a moment after the last edit to the open character, simulate it.
   // eslint-disable-next-line qwik/no-use-visible-task -- reacts to edits in the browser
   useVisibleTask$(({ track, cleanup }) => {
@@ -304,6 +306,54 @@ export const SimulationPanel = component$(() => {
     queued.value = false;
     if (auto.value) runSim(true);
   });
+
+  // The DPS and Simulate in a line, for the phone's bar at the bottom of the
+  // screen (while the panel's own button is out of view).
+  const barRow = (pad: string) => (
+    <div class={`flex items-center gap-3 ${pad}`}>
+      <button
+        class="min-w-0 flex-1 text-left"
+        onClick$={() => simButton.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+        title="To the simulation"
+      >
+        <span class={`block text-xl font-bold leading-tight tabular-nums ${busy ? 'text-amber-300/60' : 'text-amber-300'}`}>
+          {headlineDps !== null ? `${headlineDps.toLocaleString('en-US')} DPS` : '— DPS'}
+        </span>
+        <span
+          class={`block truncate text-[11px] ${busy ? 'text-slate-400' : (dpsDelta ?? 0) > 0 ? 'text-emerald-400' : dpsDelta ? 'text-rose-400' : 'text-slate-400'}`}
+        >
+          {busy
+            ? ws.sim.phase === 'loading'
+              ? 'Starting the engine…'
+              : `Simulating… ${ws.sim.progress}%`
+            : dpsDelta
+              ? `${dpsDelta > 0 ? '▲' : '▼'} ${Math.abs(dpsDelta).toLocaleString('en-US')} vs previous run`
+              : shown
+                ? 'average DPS'
+                : 'not simulated yet'}
+        </span>
+      </button>
+      {/* The fight breakdown, once there is one. */}
+      {result && (
+        <a
+          href="#fight-results"
+          class={`flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-2.5 text-sm text-slate-200 ${busy ? 'opacity-40' : ''}`}
+          title="The full fight breakdown"
+        >
+          <ChartBar class="h-4 w-4 text-sky-400" />
+          Results
+        </a>
+      )}
+      <button
+        onClick$={() => runSim(false)}
+        disabled={ws.sim.busy || !db.value}
+        class="relative shrink-0 overflow-hidden rounded-lg bg-amber-500 px-6 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-60"
+      >
+        {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
+        <span class="relative">{ws.sim.busy ? `${ws.sim.progress}%` : 'Simulate'}</span>
+      </button>
+    </div>
+  );
 
   return (
     <section
@@ -508,49 +558,7 @@ export const SimulationPanel = component$(() => {
         }`}
         aria-hidden={buttonInView.value ? 'true' : undefined}
       >
-        <div class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
-          <button
-            class="min-w-0 flex-1 text-left"
-            onClick$={() => simButton.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-            title="To the simulation"
-          >
-            <span class={`block text-xl font-bold leading-tight tabular-nums ${busy ? 'text-amber-300/60' : 'text-amber-300'}`}>
-              {headlineDps !== null ? `${headlineDps.toLocaleString('en-US')} DPS` : '— DPS'}
-            </span>
-            <span
-              class={`block truncate text-[11px] ${busy ? 'text-slate-400' : (dpsDelta ?? 0) > 0 ? 'text-emerald-400' : dpsDelta ? 'text-rose-400' : 'text-slate-400'}`}
-            >
-              {busy
-                ? ws.sim.phase === 'loading'
-                  ? 'Starting the engine…'
-                  : `Simulating… ${ws.sim.progress}%`
-                : dpsDelta
-                  ? `${dpsDelta > 0 ? '▲' : '▼'} ${Math.abs(dpsDelta).toLocaleString('en-US')} vs previous run`
-                  : shown
-                    ? 'average DPS'
-                    : 'not simulated yet'}
-            </span>
-          </button>
-          {/* The fight breakdown, once there is one. */}
-          {result && (
-            <a
-              href="#fight-results"
-              class={`flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-600 px-3 py-2.5 text-sm text-slate-200 ${busy ? 'opacity-40' : ''}`}
-              title="The full fight breakdown"
-            >
-              <ChartBar class="h-4 w-4 text-sky-400" />
-              Results
-            </a>
-          )}
-          <button
-            onClick$={() => runSim(false)}
-            disabled={ws.sim.busy || !db.value}
-            class="relative shrink-0 overflow-hidden rounded-lg bg-amber-500 px-6 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-60"
-          >
-            {ws.sim.busy && <span class="absolute inset-y-0 left-0 bg-amber-300/70 transition-all" style={{ width: `${ws.sim.progress}%` }} />}
-            <span class="relative">{ws.sim.busy ? `${ws.sim.progress}%` : 'Simulate'}</span>
-          </button>
-        </div>
+        {barRow('mx-auto max-w-7xl px-4 py-2.5')}
       </div>
     </section>
   );

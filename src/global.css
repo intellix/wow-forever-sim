@@ -38,8 +38,8 @@ html.gf-planner .gf-if-home {
 
 @layer base {
   html {
-    /* In-page links (#fight-results) land below the sticky header. */
-    scroll-padding-top: 8rem;
+    /* In-page links (#fight-results) land below the sticky header (its height: AppHeader). */
+    scroll-padding-top: calc(var(--header-h, 105px) + 1.5rem);
     /* A dark site: the browser's own scrollbars and controls are dark too,
        not light ones flashing up over the page. */
     color-scheme: dark;

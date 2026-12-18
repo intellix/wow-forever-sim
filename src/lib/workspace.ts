@@ -7,7 +7,7 @@ import type { BuildConfig, Region, SimRunSummary } from './types';
 import type { ImportResult } from './wowClient';
 import { CLASS_NAMES, DEFAULT_SIM_SETTINGS, defaultSimSettings } from './types';
 import { loadSpecPresets, specDefaults, specInfo, specOf, specsOfClass } from './specs';
-import { baselineRun } from './runs';
+import { baselineRun, encounterKey, encounterLabel, previousComparable } from './runs';
 import type { SimOptions, SimResult } from './simEngine';
 import type { ItemDb } from './wowDb';
 
@@ -47,6 +47,10 @@ export interface WorkspaceState {
   restored: boolean;
   /** Where the visitor most likely plays (src/server/region.ts): new builds' and imports' region. */
   homeRegion: Region;
+  /** Asks the Simulation panel to simulate (the header's Simulate): counts up. */
+  simRequests: number;
+  /** Whether the Simulation panel's own Simulate button is on screen (the header's then stays hidden). */
+  simButtonInView: boolean;
 }
 
 // The simulation in flight (one at a time, across tabs).
@@ -59,6 +63,35 @@ export interface SimRunState {
   startedAt: number; // ms, when the engine began iterating
   done: number;
   total: number;
+}
+
+ /**
+ * What a tab's DPS headline says (the Simulation panel's, the header's): the
+ * result shown, where it sits on the timeline, and its change from the
+ * previous run of the same encounter.
+ */
+export function tabHeadline(tab: WorkspaceTab, sim: SimRunState) {
+  const busy = sim.busy;
+  const result = tab.simResult;
+  // The baseline isn't a result until it's simulated.
+  const lastSimIdx = tab.runs.map(r => !r.pending).lastIndexOf(true);
+  const latest = lastSimIdx >= 0 ? tab.runs[lastSimIdx] : null;
+  // Headline: the fresh or stored result, else the latest run's numbers (runs
+  // saved before results were stored have no breakdown).
+  const shown = result ?? latest;
+  // Where the shown result sits in the timeline (runs.length: not saved).
+  const shownIdx = result ? (tab.simResultRunId ? tab.runs.findIndex(r => r.id === tab.simResultRunId) : tab.runs.length) : lastSimIdx;
+  const shownRun = shownIdx >= 0 ? tab.runs[shownIdx] : undefined;
+  const shownEncounter = result?.encounter ?? (shownRun ? { key: encounterKey(shownRun.config), label: encounterLabel(shownRun.config) } : null);
+  // "vs previous run" only compares against a run of the same encounter: a
+  // 2-minute and a 3-minute fight differ in DPS with nothing else changed.
+  const compareTo = shownEncounter ? previousComparable(tab.runs, shownEncounter.key, shownIdx) : null;
+  // Until the first estimate arrives, keep the previous number (dimmed).
+  const headlineDps = busy ? (sim.liveDps ?? shown?.dps ?? null) : (shown?.dps ?? null);
+  // Only the finished result is compared: the live estimate wobbles by a DPS
+  // or two each batch, which made the comparison flicker.
+  const dpsDelta = !busy && headlineDps !== null && compareTo ? headlineDps - compareTo.dps : null;
+  return { result, latest, lastSimIdx, shown, shownIdx, shownRun, shownEncounter, compareTo, headlineDps, dpsDelta };
 }
 
 export const IDLE_SIM: SimRunState = { busy: false, phase: 'loading', progress: 0, liveDps: null, startedAt: 0, done: 0, total: 0 };
