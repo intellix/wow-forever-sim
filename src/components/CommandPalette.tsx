@@ -18,6 +18,7 @@ import { chosenWeights } from '~/lib/weights';
 import { FILTERS_KEY, SORT_KEY, loadSaved } from './ItemPicker';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
+import { ItemGold, PRICES_CREDIT, useItemGold } from './ItemGold';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { beforeSwitch } from '~/lib/scrollAnchor';
@@ -84,6 +85,8 @@ export const CommandPalette = component$(() => {
   const recent = useSignal<KnownCharacter[]>([]);
   const last = useSignal<{ region?: Region; ruleset?: RulesetKey }>({});
   const active = useSignal(0);
+  // Gold: what items cost, at the open character's auction house.
+  const gold = useItemGold();
   // The row was chosen with ↑/↓, not the mouse: its item shows its tooltip.
   const byKeyboard = useSignal(false);
   const busy = useSignal<string | null>(null);
@@ -309,6 +312,7 @@ export const CommandPalette = component$(() => {
                               )}
                             </span>
                             <span class="block truncate text-[11px] text-slate-500">
+                              <ItemGold item={row.item} recipes={gold.recipes.value} house={gold.house.value} professions={gold.professions} />
                               {SLOT_LABELS[SLOTS[target]]}
                               {replacing ? ` · replaces ${nameOf(replacing.id)}` : ' · empty slot'}
                               {row.item.sources[0] ? ` · ${row.item.sources[0].label}` : ''}
@@ -437,7 +441,15 @@ export const CommandPalette = component$(() => {
         <div class="flex items-center justify-between border-t border-slate-800 px-4 py-2 text-[10px] text-slate-500">
           {/* Keyboard hints, where there is a keyboard. */}
           <span class="pointer-coarse:hidden">↑↓ to choose · Enter to run · Esc to close</span>
-          <span>items keep the slot's enchant</span>
+          <span class="flex items-center gap-2">
+            items keep the slot's enchant
+            {/* Their terms: credited wherever their prices show. */}
+            {gold.house.value && items.value.length > 0 && (
+              <a href={PRICES_CREDIT.url} target="_blank" rel="noopener" class="hover:text-slate-300" title="Gold prices: WoW Forever auction houses, about hourly">
+                · {PRICES_CREDIT.label}
+              </a>
+            )}
+          </span>
         </div>
       </div>
     </div>

@@ -29,8 +29,7 @@ import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
 import { simulateBuild } from '~/lib/simEngine';
 import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
-import type { Region, RulesetKey } from '~/lib/types';
-import { PRICES_CREDIT, craftCost, formatGold, loadHouse, loadRecipes, professionLabel, type House, type Recipe } from '~/lib/prices';
+import { ItemGold, PRICES_CREDIT, useItemGold } from './ItemGold';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
 // v2: "Best for your spec" became the default, over item level (saved by everyone before).
@@ -398,20 +397,7 @@ export const ItemPicker = component$<{
   });
 
   // Gold: the recipes, and the prices at this character's auction house.
-  const recipes = useSignal<NoSerialize<Map<number, Recipe>>>();
-  const house = useSignal<NoSerialize<House>>();
-  // eslint-disable-next-line qwik/no-use-visible-task -- prices load in the browser, when the list opens
-  useVisibleTask$(async () => {
-    const tab = activeTabOf(ws);
-    if (!tab) return;
-    const [r, h] = await Promise.all([loadRecipes().catch(() => null), loadHouse(tab.region as Region, tab.ruleset as RulesetKey, raceFaction(race)).catch(() => null)]);
-    if (r) recipes.value = noSerialize(r);
-    if (h) house.value = noSerialize(h);
-  });
-  const professions = (() => {
-    const c = activeTabOf(ws)?.config;
-    return [c?.profession1, c?.profession2].filter(Boolean).map(p => p!.toLowerCase());
-  })();
+  const { recipes, house, professions } = useItemGold();
 
   useTask$(async ({ track, cleanup }) => {
     const q = track(query);
@@ -562,30 +548,8 @@ export const ItemPicker = component$<{
                       )}
                     </span>
                     <span class="block truncate text-[10px] text-slate-500">
-                      {(() => {
-                        // What it costs: a crafted item's reagents, else its own price at the auction house.
-                        const h = house.value;
-                        const recipe = recipes.value?.get(item.id);
-                        if (h && recipe) {
-                          const cost = craftCost(recipe, h);
-                          const known = professions.includes(recipe.profession);
-                          return cost.copper > 0 ? (
-                            <span
-                              class={`mr-1.5 font-medium ${known ? 'text-amber-300' : 'text-slate-400'}`}
-                              title={`To craft one (${professionLabel(recipe.profession)}${known ? '' : ", which this character doesn't have"}), at the ${h.label} auction house:\n${cost.lines.join('\n')}`}
-                            >
-                              ≈ {formatGold(cost.copper)}
-                              {cost.unpriced ? '+' : ''} to craft ·
-                            </span>
-                          ) : null;
-                        }
-                        const price = h?.price.get(item.id);
-                        return price ? (
-                          <span class="mr-1.5 font-medium text-amber-300" title={`Market value at the ${h!.label} auction house`}>
-                            AH {formatGold(price)} ·
-                          </span>
-                        ) : null;
-                      })()}
+                      {/* What it costs: a crafted item's reagents, else its own price at the auction house. */}
+                      <ItemGold item={item} recipes={recipes.value} house={house.value} professions={professions} />
                       {item.sources.length ? item.sources.map(s => s.label).join(' / ') : 'Source unknown'}
                     </span>
                   </span>
