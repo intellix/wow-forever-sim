@@ -23,17 +23,23 @@ import {
 } from '~/lib/wowDb';
 import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
-import { Info, X } from './icons';
+import { Check, Info, Share2, X } from './icons';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
 import { simulateBuild } from '~/lib/simEngine';
-import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
+import { WorkspaceContext, activeTabOf, characterDisplayName, plain } from '~/lib/workspace';
 import { ItemGold, PRICES_CREDIT, useItemGold } from './ItemGold';
+import { formatGold, itemCost } from '~/lib/prices';
+import { slotSlug } from '~/lib/types';
+import { characterLink } from '~/lib/wowClient';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
 // v2: "Best for your spec" became the default, over item level (saved by everyone before).
 export const SORT_KEY = 'guild-forge.item-sort.v2';
+// The most an item may cost, in gold (null: any), for every slot: none until
+// one's set.
+const BUDGET_KEY = 'guild-forge.item-budget.v2';
 const PAGE = 50;
 // "Sim the top 10": how many, and the iterations each (every run meets the
 // same random rolls, block by block, so small differences are real). A slow
@@ -83,6 +89,8 @@ const SORTS: Array<{ id: ItemSort; label: string }> = [
   { id: 'quality', label: 'Quality' },
   { id: 'reqLvl', label: 'Required level' },
   { id: 'name', label: 'Name' },
+  // At the character's auction house: a crafted item's reagents, else its own price.
+  { id: 'price', label: 'Cheapest' },
 ];
 
 const SOURCE_LABELS: Record<SourceKind, string> = {
@@ -377,12 +385,16 @@ export const ItemPicker = component$<{
   const loaded = useSignal(false);
   const showFilters = useSignal(false);
   const limit = useSignal(PAGE);
-  const results = useSignal<{ items: WowItem[]; total: number; stats: string[] } | null>(null);
+  const results = useSignal<{ items: WowItem[]; total: number; stats: string[]; overBudget: number } | null>(null);
   // The item whose tooltip a tap opened (a touch screen's ⓘ).
   const info = useSignal<number | null>(null);
   const ws = useContext(WorkspaceContext);
   const sims = useStore<TopSims>({ running: false, done: 0, total: 0, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, error: null });
   const stopSims = useSignal<NoSerialize<AbortController>>();
+  // The most an item may cost, in gold: only items with a price up to it are listed (and simmed).
+  const budget = useSignal<number | null>(null);
+  // The upgrade whose link was just copied, for a moment.
+  const copied = useSignal<number | null>(null);
   const inputRef = useSignal<HTMLInputElement>();
 
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
@@ -392,6 +404,7 @@ export const ItemPicker = component$<{
     const saved = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: sorts[0].id }).sort;
     sort.value = sorts.some(o => o.id === saved) ? saved : sorts[0].id;
     weightsName.value = chosenWeights(spec)?.name ?? '';
+    budget.value = loadSaved<{ gold: number | null }>(BUDGET_KEY, { gold: null }).gold;
     loaded.value = true;
     inputRef.value?.focus();
   });
@@ -405,6 +418,9 @@ export const ItemPicker = component$<{
     const s = track(sort);
     const n = track(limit);
     const weights = weightSets.find(w => w.name === track(weightsName));
+    const prices = track(house);
+    const crafts = track(recipes);
+    const gold = track(budget);
     if (!track(loaded)) return;
     let alive = true;
     cleanup(() => {
@@ -412,7 +428,11 @@ export const ItemPicker = component$<{
     });
     save(FILTERS_KEY, f);
     save(SORT_KEY, { sort: s });
-    const r = await searchItems({ slotIndex, classId, faction: raceFaction(race), query: q, filters: f, sort: s, weights, limit: n });
+    save(BUDGET_KEY, { gold });
+    // Prices once they're here; a budget only means something with them.
+    const cost = prices ? (item: WowItem) => itemCost(item.id, crafts, prices)?.copper ?? null : undefined;
+    const maxCost = prices && gold !== null ? gold * 10000 : null;
+    const r = await searchItems({ slotIndex, classId, faction: raceFaction(race), query: q, filters: f, sort: s, weights, cost, maxCost, limit: n });
     if (alive) results.value = r;
   });
 
@@ -455,6 +475,30 @@ export const ItemPicker = component$<{
       sims.running = false;
     }
   });
+  // An upgrade found, to send: who and what it is, what it costs, and a link
+  // that opens the character with it ready to try (src/components/SharedUpgrade.tsx).
+  const share = $(async (item: WowItem) => {
+    const tab = activeTabOf(ws);
+    const dps = sims.dps[item.id];
+    if (!tab?.characterName || sims.now === null || dps === undefined) return;
+    const gain = Math.round(dps - sims.now);
+    const cost = house.value ? itemCost(item.id, recipes.value, house.value) : null;
+    const params = new URLSearchParams({ try: `${slotSlug(slotIndex)}.${item.id}`, dps: String(gain) });
+    if (cost) params.set('gold', String(Math.round(cost.copper / 100) / 100));
+    const link = `${location.origin}/${characterLink({ name: tab.characterName, region: tab.region, ruleset: tab.ruleset })}/?${params}${cost?.recipe ? '&craft' : ''}`;
+    const price = cost ? ` for ≈ ${formatGold(cost.copper)}${cost.recipe ? ' to craft' : ''}` : '';
+    const text = `${characterDisplayName(tab.characterName)}'s ${label.toLowerCase()}: ${item.name}, +${gain} DPS${price}\n${link}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied.value = item.id;
+      setTimeout(() => copied.value === item.id && (copied.value = null), 2000);
+    } catch {
+      window.prompt('Copy this upgrade to send:', text);
+    }
+  });
+  // Upgrades of a character can be sent (a blank build has no link to open).
+  const shareable = !!activeTabOf(ws)?.characterName;
+
   // Closing the list stops them.
   // eslint-disable-next-line qwik/no-use-visible-task -- an engine run to stop on close
   useVisibleTask$(({ cleanup }) => cleanup(() => stopSims.value?.abort()));
@@ -512,19 +556,42 @@ export const ItemPicker = component$<{
             <button
               onClick$={simTop}
               class="shrink-0 rounded-sm border border-amber-500/50 px-1.5 py-px text-amber-300 hover:bg-amber-500/10"
-              title={`Simulate your build with each of the first ${SIM_COUNT} items here in this slot, and sort them by DPS`}
+              title={`Simulate your build with each of the first ${SIM_COUNT} items here in this slot${house.value && budget.value !== null ? ` (up to ${budget.value}g)` : ''}, and sort them by DPS`}
             >
               {simmed ? `Re-sim top ${SIM_COUNT}` : `Sim top ${SIM_COUNT}`}
             </button>
           )}
-          {!sims.running && !simmed && <span class="truncate">your build with each of the first {SIM_COUNT} here, ranked by DPS</span>}
+          {/* With prices, the budget takes its room (the button's title says it). */}
+          {!sims.running && !simmed && !house.value && <span class="truncate">your build with each of the first {SIM_COUNT} here, ranked by DPS</span>}
           {simmed && sims.now !== null && <span class="truncate text-slate-400">ranked by DPS · now {Math.round(sims.now).toLocaleString('en-US')} DPS</span>}
           {sims.error && <span class="truncate text-rose-300">{sims.error}</span>}
-          {/* Their terms: credited wherever their prices show. */}
           {house.value && (
-            <a href={PRICES_CREDIT.url} target="_blank" rel="noopener" class="ml-auto shrink-0 hover:text-slate-300" title="Gold prices: WoW Forever auction houses, about hourly">
-              {PRICES_CREDIT.label}
-            </a>
+            <>
+              {/* A budget: only what you can buy or craft for up to this much. */}
+              <label
+                class={`ml-auto flex shrink-0 items-center gap-1 font-medium ${budget.value !== null ? 'text-amber-300' : 'text-slate-400'}`}
+                title="Only items you can buy or craft at your auction house for at most this much gold. Empty for every item."
+              >
+                Budget
+                <input
+                  type="number"
+                  min={0}
+                  inputMode="decimal"
+                  placeholder="any"
+                  value={budget.value ?? ''}
+                  onInput$={(_, el) => {
+                    budget.value = numberOrNull(el.value);
+                    limit.value = PAGE;
+                  }}
+                  class={`w-12 rounded-sm border bg-slate-900 px-1 py-px text-right text-[10px] text-slate-100 outline-hidden placeholder:text-slate-500 focus:border-sky-500 ${budget.value !== null ? 'border-amber-500/60' : 'border-slate-700'}`}
+                />
+                g
+              </label>
+              {/* Their terms: credited wherever their prices show. */}
+              <a href={PRICES_CREDIT.url} target="_blank" rel="noopener" class="shrink-0 hover:text-slate-300" title="Gold prices: WoW Forever auction houses, about hourly">
+                {PRICES_CREDIT.label}
+              </a>
+            </>
           )}
         </div>
         <ul class="max-h-80 overflow-y-auto">
@@ -592,6 +659,17 @@ export const ItemPicker = component$<{
                 >
                   <Info class="h-4 w-4" />
                 </button>
+                {/* An upgrade, to send to whoever it's for. */}
+                {shareable && simmed && sims.now !== null && sims.dps[item.id] !== undefined && Math.round(sims.dps[item.id] - sims.now) > 0 && (
+                  <button
+                    onClick$={() => share(item)}
+                    class="ml-1 self-center rounded-sm p-1.5 text-emerald-400 hover:text-emerald-300"
+                    aria-label={`Copy a link to ${item.name} as an upgrade, to send`}
+                    title={copied.value === item.id ? 'Copied: paste it in Discord or a whisper' : 'Copy a link to this upgrade, to send'}
+                  >
+                    {copied.value === item.id ? <Check class="h-4 w-4" /> : <Share2 class="h-4 w-4" />}
+                  </button>
+                )}
                 <WowheadLink
                   href={wowheadUrl('item', item.id)}
                   name={item.name}
@@ -600,9 +678,29 @@ export const ItemPicker = component$<{
               </ItemTooltip>
             </li>
           ))}
-          {r && r.items.length === 0 && (
+          {/* What the budget leaves out, and a way to see it. */}
+          {r && r.overBudget > 0 && budget.value !== null && house.value && (!r.items.length || r.items.length === r.total) && (
+            <li class="flex items-center gap-2 border-t border-slate-800 px-3 py-2 text-[11px] text-slate-500">
+              <span class="min-w-0 flex-1">
+                {r.items.length ? `${r.overBudget.toLocaleString('en-US')} more` : `Nothing for up to ${budget.value}g: ${r.overBudget.toLocaleString('en-US')}`} over{' '}
+                {r.items.length ? `${budget.value}g` : 'it'} or not on the auction house (raid and dungeon drops)
+              </span>
+              <button
+                onClick$={() => {
+                  budget.value = null;
+                  limit.value = PAGE;
+                }}
+                class="shrink-0 text-sky-400 hover:text-sky-300"
+              >
+                Show all
+              </button>
+            </li>
+          )}
+          {r && r.items.length === 0 && !(r.overBudget > 0 && budget.value !== null && house.value) && (
             <li class="px-3 py-3 text-xs text-slate-500">
-              No items found{active ? ' — the filters may be hiding them.' : '.'}
+              No items found
+              {house.value && budget.value !== null ? ` for up to ${budget.value}g` : ''}
+              {active ? ' — the filters may be hiding them.' : '.'}
             </li>
           )}
         </ul>

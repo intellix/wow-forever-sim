@@ -477,7 +477,7 @@ export const DEFAULT_ITEM_FILTERS: ItemFilters = {
 };
 
 /** score: by the spec's stat weights (src/lib/weights.ts); dps: a weapon's damage per second. */
-export type ItemSort = 'score' | 'dps' | 'ilvl' | 'name' | 'quality' | 'reqLvl';
+export type ItemSort = 'score' | 'dps' | 'ilvl' | 'name' | 'quality' | 'reqLvl' | 'price';
 
 export interface SearchOptions {
   slotIndex?: number;
@@ -489,6 +489,10 @@ export interface SearchOptions {
   sort?: ItemSort;
   /** The spec's stat weights, for sort 'score'. */
   weights?: StatWeights;
+  /** What an item costs, in copper (null with no price): for sort 'price' and maxCost. */
+  cost?: (item: WowItem) => number | null;
+  /** Only items that cost at most this, in copper (so none without a price). */
+  maxCost?: number | null;
   limit?: number;
 }
 
@@ -558,7 +562,7 @@ export function statsForWord(word: string): string[] {
  * has ("hit cloak"), which `stats` names; a query that's all stats orders
  * by how much of them.
  */
-export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem[]; total: number; stats: string[] }> {
+export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem[]; total: number; stats: string[]; overBudget: number }> {
   // The slot's item type, or every type with a gear slot.
   const types = opts.slotIndex !== undefined ? [SLOT_ITEM_TYPES[opts.slotIndex]] : [...new Set(SLOT_ITEM_TYPES)];
   const candidates = (await Promise.all(types.map(loadItemType))).flat();
@@ -574,7 +578,15 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
   const hiddenRaids = new Set(f.hiddenRaids);
   const faction = f.faction === 'alliance' ? 1 : f.faction === 'horde' ? 2 : f.faction === 'mine' ? opts.faction : undefined;
   const maxArmor = opts.classId ? CLASS_ARMOR[opts.classId] : undefined;
+  const costs = new Map<WowItem, number | null>();
+  const cost = (i: WowItem) => {
+    let c = costs.get(i);
+    if (c === undefined) costs.set(i, (c = opts.cost?.(i) ?? null));
+    return c;
+  };
   const out: WowItem[] = [];
+  // Left out only by maxCost: over it, or with no price.
+  let overBudget = 0;
   for (const item of candidates) {
     if (opts.slotIndex !== undefined ? !slotAcceptsItem(opts.slotIndex, item, opts.classId) : !slotsForItem(item, opts.classId).length) continue;
     if (opts.classId && item.classAllowlist && !item.classAllowlist.includes(opts.classId)) continue;
@@ -589,6 +601,10 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
     if (f.qualities.length && !f.qualities.includes(item.quality)) continue;
     if (f.stats.length && !f.stats.every(st => (item.stats[st] ?? 0) > 0)) continue;
     if (item.sources.length && !item.sources.some(s => sources.has(s.kind) && !(s.kind === 'raid' && s.zoneId !== undefined && hiddenRaids.has(s.zoneId)))) continue;
+    if (opts.maxCost != null && !((cost(item) ?? Infinity) <= opts.maxCost)) {
+      overBudget++;
+      continue;
+    }
     out.push(item);
   }
   // Best for the spec needs its weights; without them, item level.
@@ -608,6 +624,9 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
       ? score(b) - score(a) || b.ilvl - a.ilvl
       : sort === 'dps'
       ? (b.dps ?? 0) - (a.dps ?? 0) || b.ilvl - a.ilvl
+      : sort === 'price'
+      ? // Cheapest first, those with no price last; at a price, the best for the spec.
+        (cost(a) ?? Infinity) - (cost(b) ?? Infinity) || (opts.weights ? score(b) - score(a) : 0) || b.ilvl - a.ilvl
       : sort === 'name'
       ? a.name.localeCompare(b.name)
       : sort === 'quality'
@@ -616,7 +635,7 @@ export async function searchItems(opts: SearchOptions): Promise<{ items: WowItem
           ? (b.reqLvl ?? 0) - (a.reqLvl ?? 0) || b.ilvl - a.ilvl
           : b.ilvl - a.ilvl || b.quality - a.quality || a.name.localeCompare(b.name),
   );
-  return { items: out.slice(0, opts.limit ?? 40), total: out.length, stats: mentioned };
+  return { items: out.slice(0, opts.limit ?? 40), total: out.length, stats: mentioned, overBudget };
 }
 
 /** The raids items drop in, by name. */

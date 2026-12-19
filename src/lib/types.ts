@@ -29,6 +29,10 @@ export const SLOTS = [
 ] as const;
 export type SlotKey = (typeof SLOTS)[number];
 
+/** A slot as a link names it: "chest", "main-hand", "finger-1". */
+export const slotSlug = (slot: number) => SLOTS[slot].toLowerCase().replace('_', '-');
+export const slotFromSlug = (slug: string) => SLOTS.findIndex((_, i) => slotSlug(i) === slug);
+
 export const SLOT_LABELS: Record<SlotKey, string> = {
   HEAD: 'Head',
   NECK: 'Neck',

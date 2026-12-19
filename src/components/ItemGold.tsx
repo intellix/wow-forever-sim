@@ -4,7 +4,7 @@
 // PRICES_CREDIT wherever it appears (Umbral Market's terms).
 
 import { noSerialize, useContext, useSignal, useVisibleTask$, type NoSerialize } from '@qwik.dev/core';
-import { PRICES_CREDIT, craftCost, formatGold, loadHouse, loadRecipes, professionLabel, type House, type Recipe } from '~/lib/prices';
+import { PRICES_CREDIT, formatGold, itemCost, loadHouse, loadRecipes, professionLabel, type House, type Recipe } from '~/lib/prices';
 import { raceFaction, type WowItem } from '~/lib/wowDb';
 import { WorkspaceContext, activeTabOf } from '~/lib/workspace';
 import type { Region, RulesetKey } from '~/lib/types';
@@ -44,11 +44,10 @@ export const ItemGold = ({
   house: House | undefined;
   professions: string[];
 }) => {
-  if (!house) return null;
-  const recipe = recipes?.get(item.id);
+  const cost = house && itemCost(item.id, recipes, house);
+  if (!cost) return null;
+  const recipe = cost.recipe;
   if (recipe) {
-    const cost = craftCost(recipe, house);
-    if (cost.copper <= 0) return null;
     const known = professions.includes(recipe.profession);
     return (
       <span
@@ -60,10 +59,9 @@ export const ItemGold = ({
       </span>
     );
   }
-  const price = house.price.get(item.id);
-  return price ? (
+  return (
     <span class="mr-1.5 font-medium text-amber-300" title={`Market value at the ${house.label} auction house`}>
-      AH {formatGold(price)} ·
+      AH {formatGold(cost.copper)} ·
     </span>
-  ) : null;
+  );
 };

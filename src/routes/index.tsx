@@ -50,7 +50,8 @@ import { PageSkeleton } from '~/components/Skeletons';
 import { Clock, Download } from '~/components/icons';
 import { FAQ, HomeShowcase } from '~/components/HomeShowcase';
 import { SpecAbout } from '~/components/SpecAbout';
-import { specPageBySlug } from '~/lib/specPages';
+import { SharedUpgrade } from '~/components/SharedUpgrade';
+import { SPEC_PAGES, specPageBySlug, specPagePath } from '~/lib/specPages';
 import { FightResults } from '~/components/results/FightResults';
 
 // The page's path can name characters to open: /inquisitor-dave, several
@@ -227,7 +228,7 @@ export default component$(() => {
 
   // The address follows the active character, so it can be copied and
   // shared; a multi-character link stays while you move between its tabs.
-  // With no character open (the last tab closed, or a blank build), it's /.
+  // With no character open it's /, and with a blank build its spec's page.
   // eslint-disable-next-line qwik/no-use-visible-task -- the browser's address bar
   useVisibleTask$(({ track }) => {
     const key = track(() => ws.activeKey);
@@ -236,7 +237,10 @@ export default component$(() => {
     const tab = ws.tabs.find(t => t.key === key);
     const link = tab && tabLink(tab);
     if (!tab || !link) {
-      if (window.location.pathname !== '/') window.history.replaceState(window.history.state, '', `/${window.location.search}`);
+      // A blank build is its spec's page, so the address bar can be shared as it is.
+      const page = tab && SPEC_PAGES.find(p => p.key === tab.config.spec);
+      const path = page ? specPagePath(page) : '/';
+      if (window.location.pathname !== path) window.history.replaceState(window.history.state, '', `${path}${window.location.search}`);
       return;
     }
     const current = parseCharacterLinks(window.location.pathname.replace(/^\/|\/$/g, ''));
@@ -355,6 +359,8 @@ export default component$(() => {
         </div>
         {/* Relative, so it's drawn over the skeleton above. */}
         <main class="relative mx-auto grid min-h-screen max-w-7xl grid-cols-1 content-start gap-6 px-4 py-6 motion-safe:animate-fade-in">
+          {/* An upgrade someone sent, to try (a character's link only). */}
+          {links.length > 0 && <SharedUpgrade />}
           {/* The two columns, a grid of their own: the right one's stickiness
               ends with them, not over the fight results under both. */}
           <div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">

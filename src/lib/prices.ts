@@ -101,6 +101,26 @@ export function craftCost(recipe: Recipe, house: House): CraftCost {
   return { copper: Math.round(copper / recipe.makes), unpriced, lines };
 }
 
+export interface ItemCost {
+  copper: number;
+  /** The recipe it's priced by, for a crafted item; else its own price at the house. */
+  recipe: Recipe | null;
+  /** Reagents with no price (so the cost is a minimum). */
+  unpriced: number;
+  lines: string[];
+}
+
+/** What an item costs at a house: a crafted one's reagents, else its own price; null when there's none. */
+export function itemCost(id: number, recipes: Map<number, Recipe> | undefined, house: House): ItemCost | null {
+  const recipe = recipes?.get(id);
+  if (recipe) {
+    const cost = craftCost(recipe, house);
+    return cost.copper > 0 ? { ...cost, recipe } : null;
+  }
+  const price = house.price.get(id);
+  return price ? { copper: price, recipe: null, unpriced: 0, lines: [] } : null;
+}
+
 /** Copper as gold: "12g 40s", "40s 12c", "8c". */
 export function formatGold(copper: number): string {
   const g = Math.floor(copper / 10000);

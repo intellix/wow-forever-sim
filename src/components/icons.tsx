@@ -19,6 +19,7 @@ import {
   Search as SearchNode,
   Route as RouteNode,
   Settings2 as Settings2Node,
+  Share2 as Share2Node,
   Sparkles as SparklesNode,
   Swords as SwordsNode,
   Trash2 as Trash2Node,
@@ -56,6 +57,7 @@ export const RotateCcw = icon(RotateCcwNode);
 export const Search = icon(SearchNode);
 export const Route = icon(RouteNode);
 export const Settings2 = icon(Settings2Node);
+export const Share2 = icon(Share2Node);
 export const Sparkles = icon(SparklesNode);
 export const Swords = icon(SwordsNode);
 export const Trash2 = icon(Trash2Node);
