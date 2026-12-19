@@ -4,7 +4,7 @@ import { specOf } from '~/lib/specs';
 import { gearLoaded } from '~/lib/wowDb';
 import { MAX_LEVEL, simSettingsOf } from '~/lib/types';
 import { formatFightLength, sameSetup } from '~/lib/runs';
-import { simulateBuild } from '~/lib/simEngine';
+import { simErrorMessage, simulateBuild } from '~/lib/simEngine';
 import { describeChange } from '~/lib/describeChange';
 import { HoverStatContext, IDLE_SIM, ItemDbContext, WorkspaceContext, activeTabOf, plain, tabHeadline } from '~/lib/workspace';
 import { readAutoSim, writeAutoSim } from '~/lib/collapsed';
@@ -257,7 +257,7 @@ export const SimulationPanel = component$(() => {
       tab.simResultRunId = saved.id;
     } catch (e) {
       // Stopped for a newer setup: nothing to report, the next run follows.
-      if (!(e instanceof DOMException && e.name === 'AbortError')) ws.error = e instanceof Error ? e.message : 'Simulation failed.';
+      if (!(e instanceof DOMException && e.name === 'AbortError')) ws.error = simErrorMessage(e, id => db.value?.itemsById.get(id)?.name);
     } finally {
       running.value = undefined;
       ws.sim = { ...IDLE_SIM };

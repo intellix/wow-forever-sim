@@ -28,7 +28,7 @@ import { Check, Info, Share2, X } from './icons';
 import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
-import { simulateBuild } from '~/lib/simEngine';
+import { UnsupportedItemError, engineReady, simErrorMessage, simulateBuild } from '~/lib/simEngine';
 import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { ItemGold, PRICES_CREDIT, useItemGold } from './ItemGold';
 import { itemCost } from '~/lib/prices';
@@ -62,6 +62,8 @@ interface TopSims {
   eta: number | null;
   /** By item id: the build's DPS with that item in this slot. */
   dps: Record<number, number>;
+  /** Items the engine can't simulate (src/lib/simEngine.ts: UnsupportedItemError). */
+  unsupported: number[];
   error: string | null;
 }
 
@@ -389,7 +391,7 @@ export const ItemPicker = component$<{
   // The item whose tooltip a tap opened (a touch screen's ⓘ).
   const info = useSignal<number | null>(null);
   const ws = useContext(WorkspaceContext);
-  const sims = useStore<TopSims>({ running: false, done: 0, total: 0, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, error: null });
+  const sims = useStore<TopSims>({ running: false, done: 0, total: 0, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, unsupported: [], error: null });
   const stopSims = useSignal<NoSerialize<AbortController>>();
   // The most an item may cost, in gold: only items with a price up to it are listed (and simmed).
   const budget = useSignal<number | null>(null);
@@ -447,11 +449,12 @@ export const ItemPicker = component$<{
     const candidates = list.filter(i => i.id !== base.gear[slotIndex]?.id).slice(0, SIM_COUNT);
     const stop = new AbortController();
     stopSims.value = noSerialize(stop);
-    Object.assign(sims, { running: true, done: 0, total: candidates.length + 1, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, error: null });
+    Object.assign(sims, { running: true, done: 0, total: candidates.length + 1, now: null, iterations: SIM_ITERATIONS, eta: null, dps: {}, unsupported: [], error: null });
     const run = (gear: typeof base.gear, iterations: number) =>
       simulateBuild({ ...base, gear }, { iterations }, undefined, stop.signal).then(r => r.dps);
     try {
-      // The build as it is, which also times a run of this spec.
+      // The build as it is, which also times a run of this spec (not the engine's download).
+      await engineReady();
       const start = Date.now();
       sims.now = await run(base.gear, SIM_ITERATIONS);
       const perRun = Date.now() - start;
@@ -465,13 +468,19 @@ export const ItemPicker = component$<{
       const each = (perRun * sims.iterations) / SIM_ITERATIONS;
       sims.eta = Date.now() + each * candidates.length;
       for (const item of candidates) {
-        const dps = await run(plain(equipItem(base.gear, item, slotIndex, items)), sims.iterations);
-        sims.dps = { ...sims.dps, [item.id]: dps };
+        try {
+          const dps = await run(plain(equipItem(base.gear, item, slotIndex, items)), sims.iterations);
+          sims.dps = { ...sims.dps, [item.id]: dps };
+        } catch (e) {
+          // One the engine can't simulate is left out; the rest go on.
+          if (!(e instanceof UnsupportedItemError)) throw e;
+          sims.unsupported = [...sims.unsupported, item.id];
+        }
         sims.done++;
         sims.eta = Date.now() + each * (sims.total - sims.done);
       }
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) sims.error = e instanceof Error ? e.message : String(e);
+      if (!(e instanceof DOMException && e.name === 'AbortError')) sims.error = simErrorMessage(e, id => items.get(id)?.name);
     } finally {
       sims.running = false;
     }
@@ -555,7 +564,7 @@ export const ItemPicker = component$<{
           {/* With prices, the budget takes its room (the button's title says it). */}
           {!sims.running && !simmed && !house.value && <span class="truncate">your build with each of the first {SIM_COUNT} here, ranked by DPS</span>}
           {simmed && sims.now !== null && <span class="truncate text-slate-400">ranked by DPS · now {Math.round(sims.now).toLocaleString('en-US')} DPS</span>}
-          {sims.error && <span class="truncate text-rose-300">{sims.error}</span>}
+          {sims.error && <span class="truncate text-rose-300" title={sims.error}>{sims.error}</span>}
           {house.value && (
             <>
               {/* A budget: only what you can buy or craft for up to this much. */}
@@ -612,7 +621,12 @@ export const ItemPicker = component$<{
                     </span>
                   </span>
                   {/* What it's sorted by, beside the item level: simulated DPS, once there is some. */}
-                  {sims.dps[item.id] !== undefined && sims.now !== null ? (
+                  {sims.unsupported.includes(item.id) ? (
+                    <span class="w-12 shrink-0 text-right leading-tight" title="wowsims' engine doesn't have this item's effect yet, so it can't be simulated">
+                      <span class="block text-xs font-semibold text-slate-500">n/a</span>
+                      <span class="block text-[9px] uppercase tracking-wide text-slate-500">dps</span>
+                    </span>
+                  ) : sims.dps[item.id] !== undefined && sims.now !== null ? (
                     <span
                       class="w-12 shrink-0 text-right leading-tight"
                       title={`${Math.round(sims.dps[item.id]).toLocaleString('en-US')} DPS with it, against ${Math.round(sims.now).toLocaleString('en-US')} as you are (${sims.iterations.toLocaleString('en-US')} fights each)`}

@@ -92,11 +92,12 @@ function enchantToSimEnchant(e: WowEnchant): Record<string, unknown> {
     effectId: e.effectId,
     name: e.name,
     type: e.type,
-    stats: e.stats,
+    // The engine takes the shape its data has: unitStats from wowsims v1.0.94 on, stats and pseudoStats before.
+    ...(e.unitStats ? { unitStats: e.unitStats } : { stats: e.stats }),
     ...(e.enchantEffects !== undefined ? { enchantEffects: e.enchantEffects } : {}),
     ...(e.enchantType !== undefined ? { enchantType: e.enchantType } : {}),
     ...(e.extraTypes !== undefined ? { extraTypes: e.extraTypes } : {}),
-    ...(e.pseudoStats !== undefined ? { pseudoStats: e.pseudoStats } : {}),
+    ...(!e.unitStats && e.pseudoStats !== undefined ? { pseudoStats: e.pseudoStats } : {}),
     ...(e.weaponDamage !== undefined ? { weaponDamage: e.weaponDamage } : {}),
     ...(e.procKind !== undefined ? { procKind: e.procKind } : {}),
   };

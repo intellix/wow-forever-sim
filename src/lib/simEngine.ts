@@ -220,6 +220,9 @@ export function warmEngine(): void {
   getPool().catch(() => undefined);
 }
 
+/** Resolves once the engine is loaded and its workers started: before timing a run, so the timing is the run's alone. */
+export const engineReady = (): Promise<void> => getPool().then(() => undefined);
+
 // One request on one worker; a worker only ever runs one request at a time.
 function runOn(worker: Worker, type: 'sim' | 'stats', request: unknown): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -356,8 +359,34 @@ interface BlockSummary {
 
 const ACTION_COUNTS = ['casts', 'hits', 'crits', 'misses', 'damage', 'landedHits', 'landedTicks', 'critTicks', 'tickDamage', 'castTimeMs', 'manualCasts'] as const;
 
+/**
+ * An item wowsims' database gives an effect their engine doesn't have (an
+ * on-use trinket, say): any run with it equipped fails.
+ */
+export class UnsupportedItemError extends Error {
+  constructor(readonly itemId: number) {
+    super(`Item ${itemId} can't be simulated: wowsims' engine doesn't have its effect yet.`);
+    this.name = 'UnsupportedItemError';
+  }
+}
+
+/** The engine's error as one to show: its own words, without the Go stack trace (for wowsims' developers). */
+function engineError(message: string): Error {
+  const unsupported = /No effects data for item with ID: (\d+)/.exec(message);
+  if (unsupported) return new UnsupportedItemError(Number(unsupported[1]));
+  return new Error(`Simulation error: ${message.split(/\s*Stack Trace:/)[0].trim()}`);
+}
+
+/** A failed run's message, with the item's name when it's an item the engine can't simulate. */
+export function simErrorMessage(e: unknown, nameOf?: (id: number) => string | undefined): string {
+  if (e instanceof UnsupportedItemError) {
+    return `${nameOf?.(e.itemId) ?? `Item ${e.itemId}`} can't be simulated: wowsims' engine doesn't have its effect yet. Take it off to simulate.`;
+  }
+  return e instanceof Error ? e.message : String(e);
+}
+
 function summarize(result: any, n: number): BlockSummary {
-  if (result?.error?.message) throw new Error(`Simulation error: ${result.error.message}`);
+  if (result?.error?.message) throw engineError(result.error.message);
   const p = playerMetrics(result);
   // No DPS is an answer too: a rotation of no rules casts nothing.
   if (!p) throw new Error('Simulation returned no player.');
@@ -573,7 +602,7 @@ const toMetaAction = (entry: Record<string, any>): MetaAction | null => {
 export async function getCharacterMeta(config: BuildConfig): Promise<CharacterMeta> {
   const request = (await buildRaidSimRequest(config, { iterations: 1 })) as Record<string, any>;
   const out = await runOnPool('stats', { raid: request.raid, encounter: request.encounter });
-  if (out?.errorResult) throw new Error(out.errorResult);
+  if (out?.errorResult) throw engineError(out.errorResult);
   const player = out?.raidStats?.parties?.[0]?.players?.[0]?.metadata ?? {};
   const target = out?.encounterStats?.targets?.[0]?.metadata ?? {};
   const list = (entries: unknown, keep: (e: Record<string, any>) => boolean = () => true) =>

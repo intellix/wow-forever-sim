@@ -8,7 +8,7 @@ import { DEFAULT_ITEM_FILTERS, QUALITY_COLORS, equipItem, getItemDb, raceFaction
 import { SLOTS, SLOT_LABELS } from '~/lib/types';
 import { formatGold, itemCost, professionLabel, type ItemCost } from '~/lib/prices';
 import { chosenWeights, itemScore } from '~/lib/weights';
-import { simulateBuild } from '~/lib/simEngine';
+import { UnsupportedItemError, engineReady, simErrorMessage, simulateBuild } from '~/lib/simEngine';
 import { copyToSend, upgradeMessage } from '~/lib/shareUpgrade';
 import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { FILTERS_KEY, loadSaved } from './ItemPicker';
@@ -62,6 +62,8 @@ interface Search {
   found: Found[];
   /** The budget searched, in gold, once a search ran. */
   searched: number | null;
+  /** Items the engine can't simulate, left out (src/lib/simEngine.ts: UnsupportedItemError). */
+  unsupported: string[];
   error: string | null;
 }
 
@@ -80,7 +82,7 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
   const budget = useSignal<number | null>(DEFAULT_BUDGET);
   const order = useSignal<'dps' | 'gold'>('dps');
   const copied = useSignal<string | null>(null);
-  const state = useStore<Search>({ running: false, done: 0, total: 0, eta: null, iterations: ITERATIONS, now: null, found: [], searched: null, error: null });
+  const state = useStore<Search>({ running: false, done: 0, total: 0, eta: null, iterations: ITERATIONS, now: null, found: [], searched: null, unsupported: [], error: null });
   const stop = useSignal<NoSerialize<AbortController>>();
 
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage; and closing stops the search
@@ -103,10 +105,12 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
     const base = plain(tab.config);
     const controller = new AbortController();
     stop.value = noSerialize(controller);
-    Object.assign(state, { running: true, done: 0, total: 0, eta: null, iterations: ITERATIONS, now: null, found: [], searched: gold, error: null });
+    Object.assign(state, { running: true, done: 0, total: 0, eta: null, iterations: ITERATIONS, now: null, found: [], searched: gold, unsupported: [], error: null });
+    let nameOf: ((id: number) => string | undefined) | undefined;
     try {
       // The candidates: each slot's best that fit the budget, and might beat what's worn.
       const db = await getItemDb();
+      nameOf = id => db.itemsById.get(id)?.name;
       const weights = chosenWeights(base.spec);
       const worn = (slot: number) => db.itemsById.get(base.gear[slot]?.id ?? 0);
       const score = (item: WowItem | undefined, slot: number) => (!item ? 0 : weights ? itemScore(item, weights, slot) : item.ilvl);
@@ -140,7 +144,9 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
       if (!tries.length) return;
 
       const run = (gear: typeof base.gear, iterations: number) => simulateBuild({ ...base, gear }, { iterations }, undefined, controller.signal).then(r => r.dps);
-      // The build as it is, which also times a run of this spec; a slow one gets fewer fights a run.
+      // The build as it is, which also times a run of this spec (not the engine's
+      // download): a slow one gets fewer fights a run.
+      await engineReady();
       const start = Date.now();
       state.now = await run(base.gear, ITERATIONS);
       const perRun = Date.now() - start;
@@ -152,13 +158,19 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
       const each = (perRun * state.iterations) / ITERATIONS;
       state.eta = Date.now() + each * tries.length;
       for (const t of tries) {
-        const dps = await run(plain(equipItem(base.gear, t.item, t.slot, db.itemsById)), state.iterations);
-        if (dps > state.now) state.found = [...state.found, { ...t, dps }];
+        try {
+          const dps = await run(plain(equipItem(base.gear, t.item, t.slot, db.itemsById)), state.iterations);
+          if (dps > state.now) state.found = [...state.found, { ...t, dps }];
+        } catch (e) {
+          // One the engine can't simulate is left out; the rest go on.
+          if (!(e instanceof UnsupportedItemError)) throw e;
+          state.unsupported = [...state.unsupported, t.item.name];
+        }
         state.done++;
         state.eta = Date.now() + each * (state.total - state.done);
       }
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) state.error = e instanceof Error ? e.message : String(e);
+      if (!(e instanceof DOMException && e.name === 'AbortError')) state.error = simErrorMessage(e, nameOf);
     } finally {
       state.running = false;
     }
@@ -296,7 +308,7 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
                     </p>
                   </div>
                   <span class="shrink-0 text-right leading-tight">
-                    <span class="block text-sm font-semibold tabular-nums text-emerald-400">+{gain >= 10 ? Math.round(gain) : gain.toFixed(1)}</span>
+                    <span class="block text-sm font-semibold tabular-nums text-emerald-400">+{Math.round(gain)}</span>
                     <span class="block text-[9px] uppercase tracking-wide text-slate-500">dps</span>
                   </span>
                   {f.equipped ? (
@@ -328,6 +340,11 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
                 ? `Nothing for up to ${state.searched}g looks better than your gear by its stats.`
                 : `None of the ${state.total - 1} items tried for up to ${state.searched}g adds DPS to your build.`}{' '}
               Try a bigger budget.
+            </p>
+          )}
+          {state.unsupported.length > 0 && (
+            <p class="px-5 pb-3 text-[11px] text-slate-500">
+              Left out, as wowsims' engine can't simulate {state.unsupported.length === 1 ? 'it' : 'them'} yet: {state.unsupported.join(', ')}.
             </p>
           )}
           {rows.some(f => f.equipped) && (

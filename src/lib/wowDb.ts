@@ -72,14 +72,23 @@ export interface WowEnchant {
   icon: string;
   type: number; // which slot kinds it fits
   extraTypes: number[];
+  /** Indexed by Stat (from unitStats, in wowsims v1.0.94 on: see getItemDb). */
   stats: number[];
   quality: number;
   lvl: number;
   enchantEffects?: unknown[];
   enchantType?: number;
   pseudoStats?: number[];
+  /** wowsims v1.0.94 on: the stats and pseudo stats, in place of stats and pseudoStats. */
+  unitStats?: UnitStats;
   weaponDamage?: number;
   procKind?: number;
+}
+
+/** A wowsims UnitStats: stats indexed by Stat, pseudo stats by PseudoStat. */
+export interface UnitStats {
+  stats?: number[];
+  pseudoStats?: number[];
 }
 
 /** The piece of the database loaded with the page (core.json). */
@@ -150,6 +159,8 @@ export interface Consumable {
   type: number; // 1 potion, 2 flask, 3 food, 4 scroll, 5 explosive, 6 imbue, 7 other
   lvl?: number;
   stats?: number[];
+  /** wowsims v1.0.94 on: its stats, in place of stats. */
+  unitStats?: UnitStats;
   /** What kind of buff it is, e.g. "Critical Strike" (not every row has one). */
   groupName?: string;
   /** From the db's itemIcons, which cover every consumable. */
@@ -159,7 +170,7 @@ export interface Consumable {
 /** What a consumable gives, as "Agility +25 and Crit…", else its kind ("Critical Strike"). */
 export function consumableSummary(c: Consumable): string {
   const stats: ItemStats = {};
-  (c.stats ?? []).forEach((v, i) => {
+  (c.unitStats?.stats ?? c.stats ?? []).forEach((v, i) => {
     const name = STAT_NAMES[String(i)];
     if (name && v) stats[name] = (stats[name] ?? 0) + v;
   });
@@ -193,7 +204,10 @@ export function getItemDb(): Promise<ItemDb> {
       return {
         itemsById: new Map(),
         simItemsById: new Map(),
-        enchantsById: new Map(core.enchants.map(e => [e.effectId, e])),
+        // wowsims v1.0.94 moved an enchant's stats and pseudo stats into unitStats: read where they were before.
+        enchantsById: new Map(
+          core.enchants.map(e => [e.effectId, e.unitStats ? { ...e, stats: e.unitStats.stats ?? [], pseudoStats: e.unitStats.pseudoStats } : e]),
+        ),
         spellIconsById,
         consumablesById: new Map((core.consumables as Consumable[]).map(c => [c.id, { ...c, icon: icons.get(c.id) }])),
         core,
@@ -662,7 +676,7 @@ export async function getEnchant(effectId: number): Promise<WowEnchant | undefin
 // named, non-zero amounts for display.
 export function enchantStatList(e: WowEnchant): ItemStats {
   const stats: ItemStats = {};
-  e.stats.forEach((v, i) => {
+  (e.stats ?? []).forEach((v, i) => {
     const name = STAT_NAMES[String(i)];
     if (name && v) stats[name] = (stats[name] ?? 0) + v;
   });

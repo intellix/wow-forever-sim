@@ -12,7 +12,7 @@ import { CheapUpgrades, GoldCoins } from './CheapUpgrades';
 import { GearPresetSelect } from './PresetBar';
 import { specOf } from '~/lib/specs';
 import { gearScore } from '~/lib/gearScore';
-import { Bar, PresetSkeleton, TextBar } from './SkeletonParts';
+import { Bar, PresetSkeleton, TextBar, TextShape } from './SkeletonParts';
 
 interface GearPanelProps {
   config: BuildConfig;
@@ -37,6 +37,7 @@ const ENCHANTABLE = new Set([0, 1, 2, 3, 4, 5, 6, 8, 9, 14, 15, 16]);
 const GROUP_STARTS = new Set([10, 12, 14]);
 
 // The panel's layout, shared with GearSkeleton so the two stay the same shape.
+const CHEAP_BUTTON = 'flex h-9 items-center gap-1.5 rounded-lg border border-amber-500/50 px-2.5 text-xs font-medium';
 const HEAD = 'mb-3 flex min-h-9 items-center justify-between gap-4';
 const TITLE = 'text-sm font-semibold uppercase tracking-wide text-slate-400';
 // One line at any width (it's what the skeleton has): cut short on a narrow phone.
@@ -404,7 +405,7 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, armoryA
           {/* Every slot's affordable upgrades, simulated: src/components/CheapUpgrades.tsx. */}
           <button
             onClick$={() => (cheapUpgrades.value = true)}
-            class="flex h-9 items-center gap-1.5 rounded-lg border border-amber-500/50 px-2.5 text-xs font-medium text-amber-300 hover:bg-amber-500/10"
+            class={`${CHEAP_BUTTON} text-amber-300 hover:bg-amber-500/10`}
             title="Find the DPS upgrades you can buy or craft within a budget, for every slot"
             aria-label="Cheap upgrades"
           >
@@ -478,10 +479,12 @@ export const GearSkeleton = () => (
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-2">
-        {/* Cheap upgrades: its button's outline and size. */}
-        <span class="flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 text-xs">
+        {/* Cheap upgrades: the button's own box and outline, its label as a bar of the same words. */}
+        <span class={CHEAP_BUTTON}>
           <Bar class="h-5 w-5" />
-          <TextBar class="hidden w-[92px] sm:block" />
+          <span class="hidden sm:inline">
+            <TextShape>Cheap upgrades</TextShape>
+          </span>
         </span>
         <PresetSkeleton />
       </div>
