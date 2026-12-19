@@ -8,6 +8,7 @@ import { ItemIcon } from './ItemIcon';
 import { ItemTooltip } from './ItemTooltip';
 import { ItemPicker } from './ItemPicker';
 import { Info, RotateCcw } from './icons';
+import { CheapUpgrades, GoldCoins } from './CheapUpgrades';
 import { GearPresetSelect } from './PresetBar';
 import { specOf } from '~/lib/specs';
 import { gearScore } from '~/lib/gearScore';
@@ -353,6 +354,7 @@ const GearSlot = component$<{
 export const GearPanel = component$<GearPanelProps>(({ config, imported, armoryAsOf, onChange$ }) => {
   const db = useContext(ItemDbContext);
   const hoverStat = useContext(HoverStatContext);
+  const cheapUpgrades = useSignal(false);
   const className = CLASS_NAMES[config.classId] ?? '';
   // The imported entry per slot, when there's an import to compare with.
   const importedAt = (i: number): GearEntry | null | undefined => (imported ? (imported.gear[i] ?? null) : undefined);
@@ -398,10 +400,23 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, armoryA
             )}
           </div>
         </div>
-        <Pending delay={120} fallback$={() => <PresetSkeleton />}>
-          <GearPresetSelect config={config} imported={imported} onApplyGear$={items => onChange$(items)} />
-        </Pending>
+        <div class="flex shrink-0 items-center gap-2">
+          {/* Every slot's affordable upgrades, simulated: src/components/CheapUpgrades.tsx. */}
+          <button
+            onClick$={() => (cheapUpgrades.value = true)}
+            class="flex h-9 items-center gap-1.5 rounded-lg border border-amber-500/50 px-2.5 text-xs font-medium text-amber-300 hover:bg-amber-500/10"
+            title="Find the DPS upgrades you can buy or craft within a budget, for every slot"
+            aria-label="Cheap upgrades"
+          >
+            <GoldCoins class="h-5 w-5" />
+            <span class="hidden sm:inline">Cheap upgrades</span>
+          </button>
+          <Pending delay={120} fallback$={() => <PresetSkeleton />}>
+            <GearPresetSelect config={config} imported={imported} onApplyGear$={items => onChange$(items)} />
+          </Pending>
+        </div>
       </div>
+      {cheapUpgrades.value && <CheapUpgrades onClose$={() => (cheapUpgrades.value = false)} />}
       <div class={GRID}>
         {SLOTS.map((slot, i) => {
           const entry = config.gear[i] ?? null;
@@ -435,8 +450,9 @@ export const GearPanel = component$<GearPanelProps>(({ config, imported, armoryA
                   onChange$={next => {
                     const nextGear = [...config.gear];
                     nextGear[i] = next;
-                    // A two-hander takes the off hand too.
+                    // A two-hander takes the off hand too; an off-hand item takes a two-hander's place.
                     if (i === 14 && next && db.value?.itemsById.get(next.id)?.handType === 4) nextGear[15] = null;
+                    if (i === 15 && next && config.gear[14] && db.value?.itemsById.get(config.gear[14].id)?.handType === 4) nextGear[14] = null;
                     onChange$(nextGear);
                   }}
                 />
@@ -461,7 +477,14 @@ export const GearSkeleton = () => (
           <TextBar class="w-40" />
         </div>
       </div>
-      <PresetSkeleton />
+      <div class="flex shrink-0 items-center gap-2">
+        {/* Cheap upgrades: its button's outline and size. */}
+        <span class="flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 text-xs">
+          <Bar class="h-5 w-5" />
+          <TextBar class="hidden w-[92px] sm:block" />
+        </span>
+        <PresetSkeleton />
+      </div>
     </div>
     <div class={GRID}>
       {SLOTS.map((slot, i) => (

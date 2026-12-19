@@ -384,11 +384,21 @@ export function slotAcceptsItem(slotIndex: number, item: WowItem, classId?: numb
   return true;
 }
 
-/** The gear after putting `item` in `slot`: the slot's enchant stays, and a two-hander empties the off hand. */
-export function equipItem<E extends { id: number; enchant?: number }>(gear: Array<E | null>, item: WowItem, slot: number): Array<E | { id: number; enchant?: number } | null> {
+/**
+ * The gear after putting `item` in `slot`: the slot's enchant stays, a
+ * two-hander empties the off hand, and (as in the game) an off-hand item
+ * takes the place of a two-hander, found in `items`.
+ */
+export function equipItem<E extends { id: number; enchant?: number }>(
+  gear: Array<E | null>,
+  item: WowItem,
+  slot: number,
+  items?: Map<number, WowItem>,
+): Array<E | { id: number; enchant?: number } | null> {
   const next: Array<E | { id: number; enchant?: number } | null> = [...gear];
   next[slot] = { id: item.id, ...(gear[slot]?.enchant ? { enchant: gear[slot]!.enchant } : {}) };
   if (slot === 14 && item.handType === 4) next[15] = null;
+  if (slot === 15 && gear[14] && items?.get(gear[14].id)?.handType === 4) next[14] = null;
   return next;
 }
 

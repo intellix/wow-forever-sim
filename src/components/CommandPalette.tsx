@@ -206,7 +206,7 @@ export const CommandPalette = component$(() => {
       if (!current) return;
       const g = current.config.gear;
       const target = slot ?? defaultSlot(slotsForItem(row.item, current?.config.classId), g, id => db.value?.itemsById.get(id)?.ilvl ?? 0);
-      current.config.gear = plain(equipItem(g, row.item, target));
+      current.config.gear = plain(equipItem(g, row.item, target, db.value?.itemsById));
       ws.showPalette = false;
     } else if (row.kind === 'tab') {
       if (row.key !== ws.activeKey) beforeSwitch();

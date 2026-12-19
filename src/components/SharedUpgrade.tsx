@@ -95,7 +95,8 @@ export const SharedUpgrade = component$(() => {
     forget();
     problem.value = null;
     await loadItems([u.id]).catch(() => false);
-    const item = (await getItemDb()).itemsById.get(u.id);
+    const items = (await getItemDb()).itemsById;
+    const item = items.get(u.id);
     if (!item || !slotAcceptsItem(u.slot, item, tab.config.classId)) {
       problem.value = item ? `${item.name} can't go in this character's ${slotName(u)} slot.` : "That item couldn't be found.";
       return;
@@ -108,7 +109,7 @@ export const SharedUpgrade = component$(() => {
       return;
     }
     step.value = 'item';
-    tab.config.gear = plain(equipItem(plain(tab.config.gear), item, u.slot));
+    tab.config.gear = plain(equipItem(plain(tab.config.gear), item, u.slot, items));
     const after = await simulated(tab);
     if (after === null) {
       problem.value = ws.error ?? "The simulation didn't finish.";

@@ -11,11 +11,12 @@ import type { Region, RulesetKey } from '~/lib/types';
 
 export { PRICES_CREDIT };
 
-/** The recipes and the open tab's auction house, loaded when the list first shows; and its professions. */
+/** The recipes and the open tab's auction house, loaded when the list first shows (ready once tried); and its professions. */
 export function useItemGold() {
   const ws = useContext(WorkspaceContext);
   const recipes = useSignal<NoSerialize<Map<number, Recipe>>>();
   const house = useSignal<NoSerialize<House>>();
+  const ready = useSignal(false);
   // eslint-disable-next-line qwik/no-use-visible-task -- prices load in the browser, when the list opens
   useVisibleTask$(async () => {
     const tab = activeTabOf(ws);
@@ -26,10 +27,11 @@ export function useItemGold() {
     ]);
     if (r) recipes.value = noSerialize(r);
     if (h) house.value = noSerialize(h);
+    ready.value = true;
   });
   const config = activeTabOf(ws)?.config;
   const professions = [config?.profession1, config?.profession2].filter(Boolean).map(p => p!.toLowerCase());
-  return { recipes, house, professions };
+  return { recipes, house, professions, ready };
 }
 
 /** An item's cost (with a trailing " ·", before its source), or nothing when there's no price. */

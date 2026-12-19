@@ -14,6 +14,7 @@ import {
   raceFaction,
   raidZones,
   equipItem,
+  getItemDb,
   searchItems,
   slotTakesWeapons,
   type ItemFilters,
@@ -28,11 +29,10 @@ import { wowheadUrl } from '~/lib/wowhead';
 import { WowheadLink } from './WowheadLink';
 import { chooseWeights, chosenWeights, itemScore, weightSetsFor } from '~/lib/weights';
 import { simulateBuild } from '~/lib/simEngine';
-import { WorkspaceContext, activeTabOf, characterDisplayName, plain } from '~/lib/workspace';
+import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { ItemGold, PRICES_CREDIT, useItemGold } from './ItemGold';
-import { formatGold, itemCost } from '~/lib/prices';
-import { slotSlug } from '~/lib/types';
-import { characterLink } from '~/lib/wowClient';
+import { itemCost } from '~/lib/prices';
+import { copyToSend, upgradeMessage } from '~/lib/shareUpgrade';
 
 export const FILTERS_KEY = 'guild-forge.item-filters';
 // v2: "Best for your spec" became the default, over item level (saved by everyone before).
@@ -443,6 +443,7 @@ export const ItemPicker = component$<{
     const list = results.value?.items;
     if (!tab || !list || sims.running) return;
     const base = plain(tab.config);
+    const items = (await getItemDb()).itemsById;
     const candidates = list.filter(i => i.id !== base.gear[slotIndex]?.id).slice(0, SIM_COUNT);
     const stop = new AbortController();
     stopSims.value = noSerialize(stop);
@@ -464,7 +465,7 @@ export const ItemPicker = component$<{
       const each = (perRun * sims.iterations) / SIM_ITERATIONS;
       sims.eta = Date.now() + each * candidates.length;
       for (const item of candidates) {
-        const dps = await run(plain(equipItem(base.gear, item, slotIndex)), sims.iterations);
+        const dps = await run(plain(equipItem(base.gear, item, slotIndex, items)), sims.iterations);
         sims.dps = { ...sims.dps, [item.id]: dps };
         sims.done++;
         sims.eta = Date.now() + each * (sims.total - sims.done);
@@ -475,25 +476,15 @@ export const ItemPicker = component$<{
       sims.running = false;
     }
   });
-  // An upgrade found, to send: who and what it is, what it costs, and a link
-  // that opens the character with it ready to try (src/components/SharedUpgrade.tsx).
+  // An upgrade found, to send (src/lib/shareUpgrade.ts).
   const share = $(async (item: WowItem) => {
     const tab = activeTabOf(ws);
     const dps = sims.dps[item.id];
     if (!tab?.characterName || sims.now === null || dps === undefined) return;
-    const gain = Math.round(dps - sims.now);
     const cost = house.value ? itemCost(item.id, recipes.value, house.value) : null;
-    const params = new URLSearchParams({ try: `${slotSlug(slotIndex)}.${item.id}`, dps: String(gain) });
-    if (cost) params.set('gold', String(Math.round(cost.copper / 100) / 100));
-    const link = `${location.origin}/${characterLink({ name: tab.characterName, region: tab.region, ruleset: tab.ruleset })}/?${params}${cost?.recipe ? '&craft' : ''}`;
-    const price = cost ? ` for ≈ ${formatGold(cost.copper)}${cost.recipe ? ' to craft' : ''}` : '';
-    const text = `${characterDisplayName(tab.characterName)}'s ${label.toLowerCase()}: ${item.name}, +${gain} DPS${price}\n${link}`;
-    try {
-      await navigator.clipboard.writeText(text);
+    if (await copyToSend(upgradeMessage(tab, slotIndex, item, dps - sims.now, cost))) {
       copied.value = item.id;
       setTimeout(() => copied.value === item.id && (copied.value = null), 2000);
-    } catch {
-      window.prompt('Copy this upgrade to send:', text);
     }
   });
   // Upgrades of a character can be sent (a blank build has no link to open).

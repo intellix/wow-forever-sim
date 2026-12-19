@@ -25,7 +25,8 @@ export interface MenuOption {
 // A section header's preset picker: a "Preset" label, then the menu's trigger.
 // Shared with PresetSkeleton (SkeletonParts.tsx), so the two are the same shape.
 export const PRESET_FIELD = 'flex items-center gap-2';
-export const PRESET_LABEL = 'text-xs text-slate-400';
+// On a phone the menu's own text says what it is: the room goes to the panel's title.
+export const PRESET_LABEL = 'text-xs text-slate-400 max-sm:hidden';
 export const HEADER_TRIGGER = 'flex max-w-64 items-center gap-2 rounded-lg border bg-slate-800 py-1 pl-1.5 pr-2 text-xs';
 
 export const PresetMenu = component$<{
