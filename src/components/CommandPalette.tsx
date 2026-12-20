@@ -81,6 +81,10 @@ export const CommandPalette = component$(() => {
   // The stats searched for ("hit"), to show how much of them each item gives.
   const itemStats = useSignal<string[]>([]);
   const filters = useSignal<ItemFilters | null>(null);
+  // Matches the item filters (the item lists', which apply here too) leave
+  // out; and whether to show them anyway, for this search.
+  const hidden = useSignal(0);
+  const unfiltered = useSignal(false);
   const sort = useSignal<ItemSort>('ilvl');
   const recent = useSignal<KnownCharacter[]>([]);
   const last = useSignal<{ region?: Region; ruleset?: RulesetKey }>({});
@@ -96,7 +100,10 @@ export const CommandPalette = component$(() => {
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage, and focus the search box
   useVisibleTask$(() => {
     filters.value = loadSaved(FILTERS_KEY, DEFAULT_ITEM_FILTERS);
-    sort.value = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: 'score' }).sort;
+    // The item lists' sort, except Cheapest: a search by name would put
+    // everything without a price (every raid drop) at the bottom.
+    const saved = loadSaved<{ sort: ItemSort }>(SORT_KEY, { sort: 'score' }).sort;
+    sort.value = saved === 'price' ? 'score' : saved;
     recent.value = loadRecent();
     last.value = loadLastImport();
     inputRef.value?.focus();
@@ -107,7 +114,8 @@ export const CommandPalette = component$(() => {
 
   useTask$(async ({ track, cleanup }) => {
     const q = track(query).trim();
-    const f = track(filters);
+    const saved = track(filters);
+    const f = track(unfiltered) ? DEFAULT_ITEM_FILTERS : saved;
     const s = track(sort);
     const t = track(() => activeTabOf(ws));
     let alive = true;
@@ -117,20 +125,26 @@ export const CommandPalette = component$(() => {
     active.value = 0;
     if (!f || !t || q.length < 2) {
       items.value = [];
+      hidden.value = 0;
       return;
     }
-    const r = await searchItems({
-      classId: t.config.classId,
-      faction: raceFaction(t.config.race),
-      query: q,
-      filters: f,
-      sort: s,
-      weights: chosenWeights(specOf(t.config)?.key),
-      limit: 25,
-    });
+    const search = (filters: ItemFilters) =>
+      searchItems({
+        classId: t.config.classId,
+        faction: raceFaction(t.config.race),
+        query: q,
+        filters,
+        sort: s,
+        weights: chosenWeights(specOf(t.config)?.key),
+        limit: 25,
+      });
+    const r = await search(f);
+    // What the filters hide: the same search without them.
+    const all = f === DEFAULT_ITEM_FILTERS ? r : await search(DEFAULT_ITEM_FILTERS);
     if (alive) {
       items.value = r.items;
       itemStats.value = r.stats;
+      hidden.value = Math.max(0, all.total - r.total);
     }
   });
 
@@ -275,6 +289,17 @@ export const CommandPalette = component$(() => {
           }}
         />
         {note.value && <div class="border-b border-slate-800 px-4 py-2 text-xs text-amber-200">{note.value}</div>}
+        {/* Never a silent gap: what the item filters leave out, and a way to see it. */}
+        {hidden.value > 0 && (
+          <div class="flex items-center gap-2 border-b border-slate-800 px-4 py-2 text-xs text-slate-400">
+            <span class="min-w-0 flex-1">
+              {hidden.value === 1 ? '1 more item matches' : `${hidden.value.toLocaleString('en-US')} more items match`}, hidden by your item filters.
+            </span>
+            <button onClick$={() => (unfiltered.value = true)} class="shrink-0 text-sky-400 hover:text-sky-300">
+              Show {hidden.value === 1 ? 'it' : 'them'}
+            </button>
+          </div>
+        )}
         <div class="max-h-[60vh] overflow-y-auto">
           {visible.map(section => (
             <div key={section.title}>
