@@ -9,7 +9,7 @@ import { SLOTS, SLOT_LABELS } from '~/lib/types';
 import { formatGold, itemCost, professionLabel, type ItemCost } from '~/lib/prices';
 import { chosenWeights, itemScore } from '~/lib/weights';
 import { UnsupportedItemError, engineReady, simErrorMessage, simulateBuild } from '~/lib/simEngine';
-import { copyToSend, upgradeMessage } from '~/lib/shareUpgrade';
+import { copyToSend, upgradeMessage, upgradesMessage } from '~/lib/shareUpgrade';
 import { WorkspaceContext, activeTabOf, plain } from '~/lib/workspace';
 import { FILTERS_KEY, loadSaved } from './ItemPicker';
 import { PRICES_CREDIT, useItemGold } from './ItemGold';
@@ -23,6 +23,8 @@ export const GoldCoins = ({ class: cls = '' }: { class?: string }) => (
 );
 
 const BUDGET_KEY = 'guild-forge.upgrade-budget';
+// Upgrades sent as one, at most.
+const TOP = 3;
 const DEFAULT_BUDGET = 20;
 // Items tried in each slot, at most.
 const PER_SLOT = 2;
@@ -183,11 +185,22 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
     state.found = state.found.map(x => (x === f || (x.slot === f.slot && x.item.id === f.item.id) ? { ...x, equipped: true } : x));
   });
 
+  // The top upgrades as one message, with one link to try them all.
+  const shareTop = $(async (list: Found[]) => {
+    const tab = activeTabOf(ws);
+    if (!tab?.characterName || state.now === null || !list.length) return;
+    const now = state.now;
+    if (await copyToSend(upgradesMessage(tab, list.map(f => ({ slot: f.slot, item: f.item, gain: f.dps - now, cost: f.cost }))))) {
+      copied.value = 'top';
+      setTimeout(() => copied.value === 'top' && (copied.value = null), 2000);
+    }
+  });
+
   const share = $(async (f: Found) => {
     const tab = activeTabOf(ws);
     if (!tab?.characterName || state.now === null) return;
     const key = `${f.slot}.${f.item.id}`;
-    if (await copyToSend(upgradeMessage(tab, f.slot, f.item, f.dps - state.now, f.cost))) {
+    if (await copyToSend(upgradeMessage(tab, { slot: f.slot, item: f.item, gain: f.dps - state.now, cost: f.cost }))) {
       copied.value = key;
       setTimeout(() => copied.value === key && (copied.value = null), 2000);
     }
@@ -198,6 +211,16 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
   const now = state.now;
   const gainOf = (f: Found) => f.dps - (now ?? f.dps);
   const rows = [...state.found].sort((a, b) => (order.value === 'gold' ? gainOf(b) / b.cost.copper - gainOf(a) / a.cost.copper : gainOf(b) - gainOf(a)));
+  // The top three in this order, to send as one: a slot each (they're tried
+  // together), and never a two-hander with an off-hand item.
+  const top: Found[] = [];
+  for (const f of rows) {
+    if (top.length === TOP || f.equipped) continue;
+    const hands = (x: Found) => x.slot === 14 || x.slot === 15;
+    const twoHanded = (x: Found) => x.slot === 14 && x.item.handType === 4;
+    if (top.some(t => t.slot === f.slot || (hands(t) && hands(f) && (twoHanded(t) || twoHanded(f))))) continue;
+    top.push(f);
+  }
 
   return (
     <div class="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick$={onClose$}>
@@ -281,7 +304,17 @@ export const CheapUpgrades = component$<{ onClose$: QRL<() => void> }>(({ onClos
                   {label}
                 </button>
               ))}
-              {now !== null && <span class="ml-auto hidden tabular-nums sm:inline">now {Math.round(now).toLocaleString('en-US')} DPS · {state.iterations.toLocaleString('en-US')} fights each</span>}
+              {shareable && top.length > 1 && (
+                <button
+                  onClick$={() => shareTop(top)}
+                  class="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/50 px-2.5 py-px text-emerald-300 hover:bg-emerald-500/10"
+                  title={`Copy the top ${top.length} as one message, with a link to try them all`}
+                >
+                  {copied.value === 'top' ? <Check class="h-3 w-3" /> : <Share2 class="h-3 w-3" />}
+                  {copied.value === 'top' ? 'Copied' : `Share top ${top.length}`}
+                </button>
+              )}
+              {now !== null && <span class={`hidden tabular-nums sm:inline ${shareable && top.length > 1 ? '' : 'ml-auto'}`}>now {Math.round(now).toLocaleString('en-US')} DPS · {state.iterations.toLocaleString('en-US')} fights each</span>}
             </div>
           )}
           <ul class="py-2">

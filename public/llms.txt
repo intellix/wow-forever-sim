@@ -18,7 +18,8 @@ There is no account: characters and builds are kept in the visitor's browser, an
 - Imports gear, enchants, talents (both specs, with dual spec), race and professions from the Armory, which updates when a character logs out
 - Simulates every damage-dealing spec (Warrior, Paladin, Hunter, Rogue, Shadow Priest, Elemental and Enhancement Shaman, Mage, Warlock, Balance and Feral Druid, and the tank specs) at level 60 against a level 63 raid boss
 - Ranks items for a slot by the spec's stat weights, and "Sim top 10" simulates the build with each of the ten in turn, ranking them by DPS
-- Shows only the weapons and armor a class can use, GearScore and average item level, and what crafted gear costs in gold at the character's auction house
+- Cheap upgrades: with one gold budget, simulates every slot's best gear the character can buy or craft at its realm's auction house, and lists what adds DPS, by DPS or DPS per gold. Each upgrade has a link that opens the character with it ready to try, and previews in Discord as "+15 DPS for about 11g"
+- Shows only the weapons and armor a class can use, GearScore and average item level, and what gear costs in gold at the character's auction house
 - Keeps a progress timeline of every simulation, with what changed and the DPS it gained or lost
 - Breaks a fight down: damage by spell, casts, crits and misses, buff and debuff uptimes, mana, a cast-by-cast timeline and the combat log
 

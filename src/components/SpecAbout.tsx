@@ -54,7 +54,8 @@ export const SpecAbout = component$(() => {
         <p class="mt-2 max-w-3xl text-sm leading-relaxed text-slate-400">
           A {page.label} build to change as you like, simulated with wowsims' open-source engine for World of Warcraft: Forever: swap
           gear, enchants, talents and the rotation and see what each does to your DPS, thousands of fights at a time, in your browser.
-          Or import your own {page.label} from the Armory. It starts from wowsims' presets for the spec:
+          Or import your own {page.label} from the Armory, and find its cheapest DPS upgrades at your auction house. It starts from
+          wowsims' presets for the spec:
         </p>
         <div class="mt-5 grid gap-6 sm:grid-cols-3">
           {list('Gear sets', page.gear.map(g => ({ name: g.name, note: g.ilvl ? `ilvl ${g.ilvl}` : undefined })))}

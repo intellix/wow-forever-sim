@@ -1,7 +1,8 @@
-// An upgrade someone sent (the item list's Share, after Sim top 10):
-// /<character>/?try=chest.12345&dps=11&gold=6&craft. The link previews as
-// the upgrade (the route's head), and the page offers to try it: the
-// character's gear simulated as it is, then with the item, both in the
+// Upgrades someone sent (Share after Sim top 10, or Cheap upgrades' Share top 3):
+// /<character>/?try=chest.12345,legs.678&dps=11,9&gold=6,2.5&craft=1,0 (a
+// link from before, of one item, has a bare &craft). The link previews as
+// the upgrades (the route's head), and the page offers to try them: the
+// character's gear simulated as it is, then with them all on, both in the
 // timeline.
 
 import { $, component$, useContext, useSignal } from '@qwik.dev/core';
@@ -16,51 +17,77 @@ import { ItemDbContext, WorkspaceContext, characterDisplayName, plain, type Work
 import { Sparkles, X } from './icons';
 
 const PARAMS = ['try', 'dps', 'gold', 'craft'];
+// At most, from one link.
+const MAX = 6;
 
-/** The upgrade a link carries, with the item's name; null when it carries none. */
+/** The upgrades a link carries, with the items' names; null when it carries none. */
 // Here, beside what reads it; the route (routes/[characters]) exports it, which is what Qwik needs.
 // eslint-disable-next-line qwik/loader-location
 export const useSharedUpgrade = routeLoader$(async ({ url, platform }) => {
-  const m = /^([a-z0-9-]+)\.(\d+)$/.exec(url.searchParams.get('try') ?? '');
-  const slot = m ? slotFromSlug(m[1]) : -1;
-  if (!m || slot < 0) return null;
-  const id = Number(m[2]);
-  const number = (key: string) => {
-    const n = Number(url.searchParams.get(key));
-    return url.searchParams.has(key) && isFinite(n) && n > 0 ? n : null;
+  const list = (key: string) => (url.searchParams.get(key) ?? '').split(',');
+  const number = (v: string | undefined) => {
+    const n = Number(v);
+    return v && isFinite(n) && n > 0 ? n : null;
   };
-  const gold = number('gold');
-  const item = await itemSummary(id, url, platform);
-  return {
-    slot,
-    id,
-    name: item?.name ?? null,
-    quality: item?.quality ?? null,
-    /** DPS gained, as the sender simmed it. */
-    gain: number('dps'),
-    copper: gold === null ? null : Math.round(gold * 10000),
-    crafted: url.searchParams.has('craft'),
-  };
+  const gains = list('dps');
+  const golds = list('gold');
+  const craft = url.searchParams.get('craft');
+  const upgrades = await Promise.all(
+    list('try')
+      .slice(0, MAX)
+      .map(async (entry, i) => {
+        const m = /^([a-z0-9-]+)\.(\d+)$/.exec(entry);
+        const slot = m ? slotFromSlug(m[1]) : -1;
+        if (!m || slot < 0) return null;
+        const id = Number(m[2]);
+        const gold = number(golds[i]);
+        const item = await itemSummary(id, url, platform);
+        return {
+          slot,
+          id,
+          name: item?.name ?? null,
+          quality: item?.quality ?? null,
+          /** DPS gained, as the sender simmed it. */
+          gain: number(gains[i]),
+          copper: gold === null ? null : Math.round(gold * 10000),
+          crafted: craft === '' || craft?.split(',')[i] === '1',
+        };
+      }),
+  );
+  const found = upgrades.filter(u => u !== null);
+  return found.length ? found : null;
 });
 
-type Upgrade = NonNullable<ReturnType<typeof useSharedUpgrade>['value']>;
+type Upgrade = NonNullable<ReturnType<typeof useSharedUpgrade>['value']>[number];
 
 const slotName = (u: Upgrade) => SLOT_LABELS[SLOTS[u.slot]].toLowerCase();
-const priceOf = (u: Upgrade) => (u.copper === null ? '' : ` for ≈ ${formatGold(u.copper)}${u.crafted ? ' to craft' : ''}`);
+// A craft's cost is an estimate (its reagents'); an auction house price is the price.
+const priceOf = (u: Upgrade) => (u.copper === null ? '' : u.crafted ? ` for ≈ ${formatGold(u.copper)} to craft` : ` for ${formatGold(u.copper)} on the AH`);
+const gainOf = (u: Upgrade) => (u.gain ? `+${Math.round(u.gain)} DPS` : '');
 
 /** How a shared upgrade's link previews (Discord, Slack…), for the character it's for. */
-export function upgradeHead(u: Upgrade, who: string) {
-  const item = u.name ?? 'An item';
+export function upgradeHead(upgrades: Upgrade[], who: string) {
+  if (upgrades.length === 1) {
+    const u = upgrades[0];
+    const item = u.name ?? 'An item';
+    return {
+      title: u.gain ? `${who}: ${gainOf(u)}${priceOf(u)}` : `${who}: try ${item}`,
+      description: `${item} in the ${slotName(u)} slot${u.gain ? `, ${gainOf(u)}` : ''}${priceOf(u)}, simulated on Sweaty Sim. Open it to try it on ${who}'s gear and see the DPS for yourself.`,
+    };
+  }
+  // Each simulated on its own: together they add up to about their sum.
+  const dps = upgrades.reduce((sum, u) => sum + (u.gain ?? 0), 0);
+  const copper = upgrades.reduce((sum, u) => sum + (u.copper ?? 0), 0);
   return {
-    title: u.gain ? `${who}: +${Math.round(u.gain)} DPS${priceOf(u)}` : `${who}: try ${item}`,
-    description: `${item} in the ${slotName(u)} slot${u.gain ? `, +${Math.round(u.gain)} DPS` : ''}${priceOf(u)}, simulated on Sweaty Sim. Open it to try it on ${who}'s gear and see the DPS for yourself.`,
+    title: `${who}: ${upgrades.length} upgrades${dps ? `, +${Math.round(dps)} DPS` : ''}${copper ? ` for ≈ ${formatGold(copper)}` : ''}`,
+    description: `${upgrades.map(u => `${u.name ?? 'an item'} (${slotName(u)})${u.gain ? ` ${gainOf(u)}` : ''}${priceOf(u)}`).join('; ')}. Simulated on Sweaty Sim: open it to try them on ${who}'s gear.`,
   };
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 export const SharedUpgrade = component$(() => {
-  const upgrade = useSharedUpgrade().value;
+  const upgrades = useSharedUpgrade().value;
   const ws = useContext(WorkspaceContext);
   const db = useContext(ItemDbContext);
   const link = parseCharacterLinks(useLocation().params.characters)[0];
@@ -91,14 +118,18 @@ export const SharedUpgrade = component$(() => {
     return run()?.dps ?? null;
   });
 
-  const tryIt = $(async (tab: WorkspaceTab, u: Upgrade) => {
+  const tryThem = $(async (tab: WorkspaceTab, list: Upgrade[]) => {
     forget();
     problem.value = null;
-    await loadItems([u.id]).catch(() => false);
+    await loadItems(list.map(u => u.id)).catch(() => false);
     const items = (await getItemDb()).itemsById;
-    const item = items.get(u.id);
-    if (!item || !slotAcceptsItem(u.slot, item, tab.config.classId)) {
-      problem.value = item ? `${item.name} can't go in this character's ${slotName(u)} slot.` : "That item couldn't be found.";
+    // Those the character can wear, in their slots.
+    const wearable = list.flatMap(u => {
+      const item = items.get(u.id);
+      return item && slotAcceptsItem(u.slot, item, tab.config.classId) ? [{ u, item }] : [];
+    });
+    if (!wearable.length) {
+      problem.value = list.length === 1 ? "That item can't go in this character's gear." : "None of those items can go in this character's gear.";
       return;
     }
     step.value = 'base';
@@ -109,7 +140,9 @@ export const SharedUpgrade = component$(() => {
       return;
     }
     step.value = 'item';
-    tab.config.gear = plain(equipItem(plain(tab.config.gear), item, u.slot, items));
+    let gear = plain(tab.config.gear);
+    for (const { u, item } of wearable) gear = plain(equipItem(gear, item, u.slot, items));
+    tab.config.gear = gear;
     const after = await simulated(tab);
     if (after === null) {
       problem.value = ws.error ?? "The simulation didn't finish.";
@@ -120,46 +153,72 @@ export const SharedUpgrade = component$(() => {
     step.value = 'done';
   });
 
-  if (!upgrade || !link || step.value === 'closed') return null;
+  if (!upgrades || !link || step.value === 'closed') return null;
   // On its character's tab, once it's open.
   const tab = ws.tabs.find(t => t.characterName && linkMatches(link, { name: t.characterName, region: t.region, ruleset: t.ruleset }));
   if (!tab || ws.activeKey !== tab.key) return null;
   const who = characterDisplayName(tab.characterName);
-  const name = upgrade.name ?? 'This item';
-  const wearing = step.value === 'offer' && tab.config.gear[upgrade.slot]?.id === upgrade.id;
+  const one = upgrades.length === 1;
+  const first = upgrades[0];
+  const named = (u: Upgrade) => (
+    <span key={u.id} class="font-semibold" style={{ color: u.quality !== null ? QUALITY_COLORS[u.quality] : undefined }}>
+      {u.name ?? 'an item'}
+    </span>
+  );
+  const wearing = step.value === 'offer' && upgrades.every(u => tab.config.gear[u.slot]?.id === u.id);
   const busy = step.value === 'base' || step.value === 'item';
+  const them = one ? 'it' : 'them';
 
   return (
-    <section class="flex items-start gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-3" aria-label="An upgrade sent to you">
+    <section
+      class="flex items-start gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-3"
+      aria-label={one ? 'An upgrade sent to you' : 'Upgrades sent to you'}
+    >
       <Sparkles class="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
       <div class="min-w-0 flex-1 text-sm">
-        <p class="text-slate-200">
-          An upgrade for {who}'s {slotName(upgrade)}:{' '}
-          <span class="font-semibold" style={{ color: upgrade.quality !== null ? QUALITY_COLORS[upgrade.quality] : undefined }}>
-            {name}
-          </span>
-        </p>
-        <p class="mt-0.5 text-xs text-slate-400" aria-live="polite">
-          {problem.value
-            ? <span class="text-rose-300">{problem.value}</span>
-            : wearing
-              ? `${who} already has it on.`
-              : step.value === 'base'
-                ? `Simulating ${who}'s gear as it is…`
-                : step.value === 'item'
-                  ? `Simulating with ${name}…`
-                  : step.value === 'done' && gained.value !== null
-                    ? `${gained.value >= 0 ? '+' : '−'}${Math.abs(gained.value).toFixed(1)} DPS with it on this gear. It's on now, and the timeline has both runs.`
-                    : `${upgrade.gain ? `+${Math.round(upgrade.gain)} DPS${priceOf(upgrade)} when it was simmed. ` : ''}Try it: ${who}'s gear is simulated as it is, then with it.`}
+        {one ? (
+          <p class="text-slate-200">
+            An upgrade for {who}'s {slotName(first)}: {named(first)}
+          </p>
+        ) : (
+          <>
+            <p class="text-slate-200">
+              {upgrades.length} upgrades for {who}:
+            </p>
+            <ul class="mt-1 space-y-0.5 text-xs text-slate-400">
+              {upgrades.map(u => (
+                <li key={u.id}>
+                  {named(u)} · {slotName(u)}
+                  {u.gain ? ` · ${gainOf(u)}` : ''}
+                  {priceOf(u)}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p class="mt-1 text-xs text-slate-400" aria-live="polite">
+          {problem.value ? (
+            <span class="text-rose-300">{problem.value}</span>
+          ) : wearing ? (
+            `${who} already has ${them} on.`
+          ) : step.value === 'base' ? (
+            `Simulating ${who}'s gear as it is…`
+          ) : step.value === 'item' ? (
+            `Simulating with ${one ? (first.name ?? 'it') : 'them all on'}…`
+          ) : step.value === 'done' && gained.value !== null ? (
+            `${gained.value >= 0 ? '+' : '−'}${Math.abs(Math.round(gained.value))} DPS with ${one ? 'it' : 'them all'} on this gear. ${one ? "It's" : "They're"} on now, and the timeline has both runs.`
+          ) : (
+            `${one && first.gain ? `${gainOf(first)}${priceOf(first)} when it was simmed. ` : ''}Try ${them}: ${who}'s gear is simulated as it is, then with ${one ? 'it' : 'them all on'}.`
+          )}
         </p>
       </div>
       {step.value === 'offer' && !wearing && (
         <button
-          onClick$={() => tryIt(tab, upgrade)}
+          onClick$={() => tryThem(tab, upgrades)}
           disabled={ws.sim.busy}
           class="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
         >
-          Try it
+          Try {them}
         </button>
       )}
       {!busy && (

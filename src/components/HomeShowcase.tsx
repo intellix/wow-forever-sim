@@ -9,7 +9,7 @@ import SimTop from '~/media/showcase/sim-top.webp?w=400;700;1000;1500&quality=82
 import Timeline from '~/media/showcase/timeline.webp?w=400;700;1000;1500&quality=82&jsx';
 import Results from '~/media/showcase/results.webp?w=600;1000;1500;2000&quality=82&jsx';
 import FightTimeline from '~/media/showcase/fight-timeline.webp?w=600;1000;1500;2000&quality=82&jsx';
-import Gold from '~/media/showcase/gold.webp?w=400;700;1000;1500&quality=82&jsx';
+import Cheap from '~/media/showcase/cheap-upgrades.webp?w=400;700;1000;1344&quality=82&jsx';
 import Guild from '~/media/showcase/guild.webp?w=600;1000;1500;2000&quality=82&jsx';
 import Palette from '~/media/showcase/palette.webp?w=400;700;1000;1500&quality=82&jsx';
 import { SPECS, classCrest, specIcon, type SpecKey } from '~/lib/specs';
@@ -48,12 +48,18 @@ export const FAQ: Array<{ q: string; a: string }> = [
     a: 'Each result is the average of thousands of simulated fights against a level 63 raid boss, with its 95% confidence range shown, and every character is simulated at level 60. Comparing two setups on the same fight length is the most reliable way to read it.',
   },
   {
+    q: 'How does Cheap upgrades find upgrades?',
+    a: "For every slot, it takes the best items you can buy or craft within your budget at your realm's auction house (by your spec's stat weights, a couple a slot), then simulates your character with each one in turn. Only those that add DPS are listed, with what they cost.",
+  },
+  {
     q: 'Where do the gold prices come from?',
     a: "Umbral Market's free WoW Forever auction house data, read from Blizzard about once an hour, for your region, realm type and faction's auction house.",
   },
 ];
 
 interface Feature {
+  /** For a link to it (the hero's "see what it finds"). */
+  id?: string;
   eyebrow: string;
   title: string;
   body: string;
@@ -82,10 +88,38 @@ const FEATURES: Feature[] = [
     wide: true,
   },
   {
+    id: 'cheap-upgrades',
+    eyebrow: 'Cheap upgrades',
+    title: 'Your cheapest DPS upgrades',
+    body: "Set a budget, and every slot's best gear you can buy or craft for it at your realm's auction house is simulated on your character, one item at a time. What adds DPS is listed together, most DPS or most DPS per gold first, to equip, or to send to a guildmate as a link.",
+    points: [
+      'Auction house prices and crafting costs, for your region, realm type and faction',
+      'Crafts bright when your character has the profession',
+      'Each upgrade a link that previews in Discord: "+15 DPS for ≈ 11g"',
+    ],
+    shot: (
+      <Cheap
+        alt="Cheap upgrades for a Feral Druid with a 50g budget: Idol of the Dream +17 DPS for about 27g to craft, Warbear Woolies +15 for 11g, Pylon Poker +15 for 33g on the auction house"
+        class={SHOT}
+        sizes={HALF}
+        loading="lazy"
+        decoding="async"
+      />
+    ),
+    note: (
+      <>
+        Prices:{' '}
+        <a href={PRICES_CREDIT.url} target="_blank" rel="noopener" class="underline decoration-dotted hover:text-slate-300">
+          {PRICES_CREDIT.label}
+        </a>
+      </>
+    ),
+  },
+  {
     eyebrow: 'Upgrades',
     title: 'Upgrades, ranked by real DPS',
-    body: "Every item list shows only what your class can use, best first by your spec's stat weights. Then Sim top 10 puts each of the ten in your build and ranks them by what they actually do to your DPS.",
-    points: ['Stat weights from wowsims for each spec', 'Weapon DPS, quality, item level and source filters', 'Search by stat: type "hit" to see the most hit first'],
+    body: "Every item list shows only what your class can use, best first by your spec's stat weights, with what each costs at your auction house. Then Sim top 10 puts each of the ten in your build and ranks them by what they actually do to your DPS.",
+    points: ['Stat weights from wowsims for each spec', 'A gold budget, and the cheapest first', 'Search by stat: type "hit" to see the most hit first'],
     shot: <SimTop alt="Sim top 10: two-handed weapons ranked by simulated DPS gain, +34 at the top" class={SHOT} sizes={HALF} loading="lazy" decoding="async" />,
   },
   {
@@ -109,21 +143,6 @@ const FEATURES: Feature[] = [
     wide: true,
   },
   {
-    eyebrow: 'Gold',
-    title: 'What it costs to make',
-    body: "Crafted gear shows what its reagents cost at your realm's auction house, bright when your character has the profession, and gear on the auction house shows its price. Hover a cost for every reagent's price.",
-    points: ['Prices for your region, realm type and faction', 'Updated about every hour', 'Every profession that makes gear'],
-    shot: <Gold alt="The chest list for a Shadow Priest: crafted robes with their reagents' cost in gold" class={SHOT} sizes={HALF} loading="lazy" decoding="async" />,
-    note: (
-      <>
-        Prices:{' '}
-        <a href={PRICES_CREDIT.url} target="_blank" rel="noopener" class="underline decoration-dotted hover:text-slate-300">
-          {PRICES_CREDIT.label}
-        </a>
-      </>
-    ),
-  },
-  {
     eyebrow: 'Guilds',
     title: 'Your whole guild, side by side',
     body: "Look up a guild and simulate every level 60 member with the gear they're wearing now, one after another, all on the same fight. The best gets a badge, and the page is a link you can drop in your guild's Discord.",
@@ -143,7 +162,7 @@ const FEATURES: Feature[] = [
 const MORE = [
   { title: 'Rotations in plain words', body: "wowsims' rotation presets as rules you can read, reorder and change, or build your own from scratch." },
   { title: 'Talents, presets and BiS lists', body: 'Every spec’s preset gear and talents, and top players’ gear to compare against.' },
-  { title: 'Share any build', body: 'One link holds the whole build: gear, talents, rotation and settings.' },
+  { title: 'Share any build', body: 'One link holds the whole build: gear, talents, rotation and settings. An upgrade gets its own, ready to try.' },
   { title: 'Content phases', body: 'Gear from raids that aren’t out yet is hidden, until you ask for it.' },
   { title: 'Consumables and buffs', body: 'Flasks, elixirs, food, world buffs and raid buffs, as wowsims sets them for your spec.' },
   { title: 'Works on your phone', body: 'The whole planner, on any screen.' },
@@ -195,7 +214,7 @@ export const HomeShowcase = () => (
         );
         return f.wide ? (
           // The text above, the screenshot the full width under it.
-          <section key={f.title}>
+          <section key={f.title} id={f.id} class="scroll-mt-20">
             <div class="grid gap-4 lg:grid-cols-[3fr_2fr] lg:items-end lg:gap-12">
               <div>{text}</div>
               <div class="lg:pb-1">{points}</div>
@@ -203,7 +222,7 @@ export const HomeShowcase = () => (
             <div class="mt-6 sm:mt-8">{shot}</div>
           </section>
         ) : (
-          <section key={f.title} class="grid items-center gap-6 lg:grid-cols-2 lg:gap-12">
+          <section key={f.title} id={f.id} class="grid scroll-mt-20 items-center gap-6 lg:grid-cols-2 lg:gap-12">
             <div class={flip ? 'lg:order-2' : ''}>
               {text}
               <div class="mt-4">{points}</div>

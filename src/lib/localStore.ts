@@ -5,7 +5,7 @@
 
 import type { BuildConfig } from './types';
 import { EMPTY_ROTATION, NO_ROTATION, aplToRotation, normalizeRotation, rotationIsEmpty, rotationToApl } from './rotation';
-import { blankTab, plain, type WorkspaceTab } from './workspace';
+import { blankTab, plain, tabDps, type WorkspaceTab } from './workspace';
 import { baselineRun } from './runs';
 
 const WORKSPACE_KEY = 'guildforge.workspace.v1';
@@ -55,12 +55,14 @@ export function saveWorkspace(tabs: WorkspaceTab[], activeKey: string | null) {
 // --- Share links --------------------------------------------------------------
 
 /** What a share link carries: who it is and the whole build. */
-interface SharedBuild {
+export interface SharedBuild {
   v: 1;
   name: string;
   region: string;
   ruleset: string;
   buildName: string;
+  /** Its DPS when it was shared (the sender's last run), for the link's preview. */
+  dps?: number;
   /** The config, its custom rotation as engine APL (no rule ids). */
   config: Omit<BuildConfig, 'rotation'> & { apl?: Record<string, any> };
 }
@@ -87,10 +89,28 @@ export async function shareLink(tab: WorkspaceTab): Promise<string> {
     region: tab.region,
     ruleset: tab.ruleset,
     buildName: tab.buildName,
+    ...(tabDps(tab) ? { dps: Math.round(tabDps(tab)!) } : {}),
     config: { ...config, ...(rotationIsEmpty(custom) ? {} : { apl: rotationToApl(custom) }) },
   };
   const packed = await pipe(new TextEncoder().encode(JSON.stringify(shared)), new CompressionStream('deflate-raw'));
-  return `${location.origin}/#build=${toBase64Url(packed)}`;
+  // In the query, not the hash: the server sees it, so the link previews as the build (routes/index.tsx).
+  return `${location.origin}/?build=${toBase64Url(packed)}`;
+}
+
+/** The packed build a link carries: ?build=… (or #build=…, as links were shared before), else null. */
+export function sharedBuildParam(where: { search: string; hash: string }): string | null {
+  return new URLSearchParams(where.search).get('build') ?? /[#&]build=([\w-]+)/.exec(where.hash)?.[1] ?? null;
+}
+
+/** A share link's build, unpacked (in the browser, or on the server for its preview); null when it doesn't read. */
+export async function readSharedBuild(packed: string): Promise<SharedBuild | null> {
+  try {
+    const json = new TextDecoder().decode(await pipe(fromBase64Url(packed), new DecompressionStream('deflate-raw')));
+    const shared = JSON.parse(json) as SharedBuild;
+    return shared.v === 1 && shared.config ? shared : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Copies the tab's share link: 'copied', or 'shown' when the clipboard is off-limits and it was offered to copy by hand. */
@@ -106,14 +126,11 @@ export async function copyShareLink(tab: WorkspaceTab): Promise<'copied' | 'show
   }
 }
 
-/** The tab a share link's hash (`#build=…`) opens, or null when it holds none or doesn't read. */
-export async function tabFromShareHash(hash: string): Promise<WorkspaceTab | null> {
-  const packed = /[#&]build=([\w-]+)/.exec(hash)?.[1];
-  if (!packed) return null;
+/** The tab a share link's build (sharedBuildParam) opens, or null when it doesn't read. */
+export async function tabFromShare(packed: string): Promise<WorkspaceTab | null> {
+  const shared = await readSharedBuild(packed);
+  if (!shared) return null;
   try {
-    const json = new TextDecoder().decode(await pipe(fromBase64Url(packed), new DecompressionStream('deflate-raw')));
-    const shared = JSON.parse(json) as SharedBuild;
-    if (shared.v !== 1 || !shared.config) return null;
     const { apl, ...rest } = shared.config;
     // A shared APL of no rules is the "None" rotation; no APL, the preset's.
     const rotation = apl ? aplToRotation(apl) : EMPTY_ROTATION;

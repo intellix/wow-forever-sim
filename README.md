@@ -11,6 +11,7 @@ Import a character from the WoW Forever Armory, change its gear, enchants, talen
 - **Imports a character** with its gear, enchants, race, professions and both talent specs (dual spec). Paste a name or open `/<first>-<last>[-<region>][-<ruleset>]/`, e.g. [`/hylobatidae-monkey-eu-pvp/`](https://sweatysim.com/hylobatidae-monkey-eu-pvp/).
 - **Starts a build of any spec** from wowsims' presets at `/sim/<spec>/`, e.g. [`/sim/mage/`](https://sweatysim.com/sim/mage/).
 - **Keeps a progress timeline** of every run: what changed and how much DPS it gained or lost.
+- **Finds cheap upgrades.** Set a gold budget and it simulates every slot's best gear you can buy or craft at your realm's auction house, then lists what adds DPS, with a link per upgrade to send.
 - **Ranks items** for a slot by the spec's stat weights. *Sim top 10* simulates the build with each of the ten and orders them by DPS.
 - **Shows only gear the class can use**, along with GearScore, average item level and what crafted gear costs at the character's auction house.
 - **Breaks a fight down** into damage by spell, casts, crits and misses, buff and debuff uptimes, mana, a cast-by-cast timeline and the combat log.

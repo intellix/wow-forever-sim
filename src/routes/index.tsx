@@ -19,6 +19,7 @@ import {
   plain,
   tabFromImport,
   characterDisplayName,
+  specLabel,
   type WorkspaceTab,
   withSpec,
   replaceConfig,
@@ -26,7 +27,9 @@ import {
   blankConfigForClass,
   type WorkspaceState,
 } from '~/lib/workspace';
-import { loadWorkspace, saveWorkspace, tabFromShareHash } from '~/lib/localStore';
+import { loadWorkspace, readSharedBuild, saveWorkspace, sharedBuildParam, tabFromShare } from '~/lib/localStore';
+import { itemSummary } from '~/server/items';
+import { treePoints } from '~/lib/specs';
 import { rulesetLabel } from '~/lib/characters';
 import { SITE } from '~/lib/site';
 import { restoreScroll } from '~/lib/scrollAnchor';
@@ -58,7 +61,7 @@ import { FightResults } from '~/components/results/FightResults';
 // comma-separated, each optionally with its region and ruleset
 // (/inquisitor-dave-eu-pvp,hylobatidae-monkey). A tab already open for one
 // is used as it is; anyone else is imported from the Armory. A share link's
-// #build=… opens the build it carries as a new tab.
+// ?build=… (or #build=…, as links were before) opens the build it carries as a new tab.
 const tabLink = (t: WorkspaceTab) => (t.characterName ? characterLink({ name: t.characterName, region: t.region, ruleset: t.ruleset }) : null);
 
 const linkedTab = (tabs: WorkspaceTab[], link: CharacterLink) =>
@@ -70,6 +73,27 @@ export const useHomeRegion = routeLoader$(({ platform }) =>
   // request (a loader's `request` is a copy without it).
   regionFor((platform as { request?: { cf?: { country?: string; continent?: string } } } | undefined)?.request?.cf),
 );
+
+// A shared build's link (?build=…), as it previews in Discord and the like:
+// whose and which spec it is, its DPS when it was shared, its best gear.
+export const useSharedBuildPreview = routeLoader$(async ({ url, platform }) => {
+  const packed = url.searchParams.get('build');
+  const shared = packed ? await readSharedBuild(packed) : null;
+  if (!shared) return null;
+  const ids = shared.config.gear.flatMap(g => (g?.id ? [g.id] : []));
+  const items = (await Promise.all(ids.map(id => itemSummary(id, url, platform)))).filter(i => i !== null);
+  // Its best: epics first, then by item level.
+  const best = items.sort((a, b) => b.quality - a.quality || b.ilvl - a.ilvl).slice(0, 3);
+  return {
+    // A character's name; a blank build has none.
+    who: shared.name ? shared.buildName || characterDisplayName(shared.name) : null,
+    spec: specLabel(shared.config),
+    talents: treePoints(shared.config.talents ?? '').join('/'),
+    dps: shared.dps ?? null,
+    items: best.map(i => i.name),
+    more: ids.length - best.length,
+  };
+});
 
 export default component$(() => {
   const location = useLocation();
@@ -145,7 +169,7 @@ export default component$(() => {
   // without a tab are imported, in the link's order).
   // True while a link's characters (or a shared build) are still on their
   // way: the planner's skeleton shows meanwhile, never the homepage.
-  const linking = useSignal(links.length > 0 || !!specPage);
+  const linking = useSignal(links.length > 0 || !!specPage || location.url.searchParams.has('build'));
   // Skeleton to content: for a moment both are drawn, the skeleton fading out
   // under the content fading in, so there's never an empty frame between them.
   // True while the skeleton shows (it does at first), and briefly after.
@@ -164,8 +188,9 @@ export default component$(() => {
   // eslint-disable-next-line qwik/no-use-visible-task -- browser storage and Armory imports run in the browser
   useVisibleTask$(
     async () => {
-      // A shared build (#build=…) is only seen here, in the browser.
-      if (/[#&]build=/.test(window.location.hash)) linking.value = true;
+      // A shared build: opened here, in the browser (an old link's #build= only reaches the browser).
+      const packed = sharedBuildParam(window.location);
+      if (packed) linking.value = true;
       const saved = loadWorkspace();
       if (saved) {
         ws.tabs = saved.tabs;
@@ -173,14 +198,17 @@ export default component$(() => {
       }
       ws.restored = true;
 
-      const shared = await tabFromShareHash(window.location.hash);
+      const shared = packed ? await tabFromShare(packed) : null;
       if (shared) {
         // Opening the same link twice shows the tab it opened before.
         const same = ws.tabs.find(t => t.characterName === shared.characterName && JSON.stringify(t.config) === JSON.stringify(shared.config));
         if (same) ws.activeKey = same.key;
         else openTab(ws, shared);
-        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
-      } else if (window.location.hash.includes('build=')) {
+        // The link's done its work: the address becomes the tab's own.
+        const u = new URL(window.location.href);
+        u.searchParams.delete('build');
+        window.history.replaceState(window.history.state, '', u.pathname + u.search);
+      } else if (packed) {
         ws.error = "This share link didn't open: it may have been cut short when it was copied.";
       }
 
@@ -324,9 +352,13 @@ export default component$(() => {
             <p class="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400/90">World of Warcraft: Forever</p>
             <h1 class="mt-1.5 text-3xl font-bold tracking-tight text-slate-100 sm:text-4xl">DPS simulator and gear planner</h1>
             <p class="mx-auto mt-2 max-w-2xl text-sm leading-relaxed text-slate-400 lg:mx-0">
-              Import your character from the Armory, or start from any class's preset build. Swap gear, enchants, talents and
-              rotation, and see what each change does to your DPS, simulated with wowsims' official engine. Each character gets its
-              own tab.
+              Import your character from the Armory and find your cheapest DPS upgrades: the gear you can buy or craft at your
+              auction house, simulated on your build.{' '}
+              <a href="#cheap-upgrades" class="text-amber-300 underline decoration-amber-300/40 underline-offset-2 hover:text-amber-200">
+                See what it finds
+              </a>
+              . Or start from any class's preset build, and see what every change of gear, enchants, talents and rotation does to
+              your DPS, with wowsims' official engine.
             </p>
             {/* Your character, or your guild's. */}
             <div class="mt-4 flex flex-wrap items-center justify-center gap-2 lg:justify-start">
@@ -525,7 +557,7 @@ export default component$(() => {
 });
 
 const TITLE = 'Sweaty Sim — WoW Forever DPS Simulator';
-const DESCRIPTION = 'Import your WoW Forever character, swap gear, enchants and talents, and track every DPS simulation on a progress timeline.';
+const DESCRIPTION = "Import your WoW Forever character, find your cheapest DPS upgrades at your realm's auction house, and simulate every change with wowsims' engine. Free, no addon.";
 
 // What search engines read about the site: a free web app.
 const STRUCTURED_DATA = JSON.stringify({
@@ -549,14 +581,19 @@ const FAQ_DATA = JSON.stringify({
 
 // The homepage, or a character link's page, named after its characters
 // ("Hylobatidae Monkey (EU · PvP)"), each with its one canonical address.
-export const head: DocumentHead = ({ params, url }) => {
+export const head: DocumentHead = ({ params, url, resolveValue }) => {
   const characters = parseCharacterLinks(params.characters).map(
     l => `${characterDisplayName(l.name)}${l.region || l.ruleset ? ` (${[l.region?.toUpperCase(), l.ruleset && rulesetLabel(l.ruleset)].filter(Boolean).join(' · ')})` : ''}`,
   );
-  const title = characters.length ? `${characters.join(', ')} — WoW Forever DPS · Sweaty Sim` : TITLE;
-  const description = characters.length
-    ? `${characters.join(', ')} on WoW Forever: DPS simulated from the Armory's gear and talents. Swap gear, enchants and talents and see what each change does.`
-    : DESCRIPTION;
+  // A shared build's link: the homepage's route only (the others don't load it).
+  const build = !params.characters && url.searchParams.has('build') ? resolveValue(useSharedBuildPreview) : null;
+  const buildTitle = build && `${build.who ? `${build.who}: ` : ''}${build.spec ?? 'A'} build${build.dps ? ` · ${build.dps.toLocaleString('en-US')} DPS` : ''}`;
+  const title = buildTitle ? `${buildTitle} · Sweaty Sim` : characters.length ? `${characters.join(', ')} — WoW Forever DPS · Sweaty Sim` : TITLE;
+  const description = build
+    ? `${build.spec ?? 'A'} build${build.talents ? ` (${build.talents} talents)` : ''}${build.items.length ? `: ${build.items.join(', ')}${build.more > 0 ? ` and ${build.more} more` : ''}` : ''}. Open it on Sweaty Sim to simulate it, change anything and see what it does to the DPS.`
+    : characters.length
+      ? `${characters.join(', ')} on WoW Forever: DPS simulated from the Armory's gear and talents. Swap gear, enchants and talents and see what each change does.`
+      : DESCRIPTION;
   const canonical = `${SITE}${url.pathname}`;
   return {
     title,
@@ -564,7 +601,7 @@ export const head: DocumentHead = ({ params, url }) => {
       { name: 'description', content: description },
       // How a shared link previews (Discord, Slack…).
       { property: 'og:site_name', content: 'Sweaty Sim' },
-      { property: 'og:title', content: title },
+      { property: 'og:title', content: buildTitle || title },
       { property: 'og:description', content: description },
       { property: 'og:type', content: 'website' },
       { property: 'og:url', content: canonical },

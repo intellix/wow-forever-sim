@@ -491,7 +491,7 @@ export const ItemPicker = component$<{
     const dps = sims.dps[item.id];
     if (!tab?.characterName || sims.now === null || dps === undefined) return;
     const cost = house.value ? itemCost(item.id, recipes.value, house.value) : null;
-    if (await copyToSend(upgradeMessage(tab, slotIndex, item, dps - sims.now, cost))) {
+    if (await copyToSend(upgradeMessage(tab, { slot: slotIndex, item, gain: dps - sims.now, cost }))) {
       copied.value = item.id;
       setTimeout(() => copied.value === item.id && (copied.value = null), 2000);
     }

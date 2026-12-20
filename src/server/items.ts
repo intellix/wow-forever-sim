@@ -24,17 +24,17 @@ export const wowheadGear = (id: number) =>
 type Assets = { fetch(request: Request): Promise<Response> };
 
 /**
- * An item's name and quality: from the site's snapshot of the wowsims
+ * An item's name, quality and item level: from the site's snapshot of the wowsims
  * database (the Worker's static files; in dev, the dev server), else Wowhead.
  * Null when neither has it, or it can't be read.
  */
-export async function itemSummary(id: number, origin: URL, platform: unknown): Promise<{ name: string; quality: number } | null> {
+export async function itemSummary(id: number, origin: URL, platform: unknown): Promise<{ name: string; quality: number; ilvl: number } | null> {
   try {
     const assets = (platform as { env?: { ASSETS?: Assets } } | undefined)?.env?.ASSETS;
     const file = new URL(`/wowsims/${wowsims.version}/items/${id}.json`, origin);
     const res = await (assets ? assets.fetch(new Request(file)) : fetch(file));
     const found = res.ok ? ((await res.json()) as { item: WowItem }) : await wowheadGear(id);
-    return found ? { name: found.item.name, quality: found.item.quality } : null;
+    return found ? { name: found.item.name, quality: found.item.quality, ilvl: found.item.ilvl } : null;
   } catch {
     return null;
   }
