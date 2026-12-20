@@ -370,6 +370,28 @@ export async function ensureItemIcon(id: number): Promise<string | undefined> {
   return p;
 }
 
+const effectLookups = new Map<number, Promise<string[]>>();
+
+/**
+ * What an item does besides its stats, as its tooltip says: "Equip: Chance
+ * on hit to…", "Use: …" (Wowhead's, through /api/wowhead/item). None when
+ * it has none, or Wowhead can't be reached.
+ */
+export function itemEffectLines(id: number): Promise<string[]> {
+  let p = effectLookups.get(id);
+  if (!p) {
+    p = fetch(`/api/wowhead/item/${id}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then((j: { effects?: string[] } | null) => j?.effects ?? [])
+      .catch(() => {
+        effectLookups.delete(id);
+        return [];
+      });
+    effectLookups.set(id, p);
+  }
+  return p;
+}
+
 export function spellIconUrl(icon: string): string {
   return `${ICON_BASE}/large/${icon}.jpg`;
 }

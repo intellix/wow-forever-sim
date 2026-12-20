@@ -1,5 +1,5 @@
 import { component$, Slot, useSignal, useVisibleTask$, type QRL } from '@qwik.dev/core';
-import { displayStats, enchantStatList, itemIconUrl, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
+import { displayStats, enchantStatList, itemEffectLines, itemIconUrl, QUALITY_COLORS, type WowItem, type WowEnchant } from '~/lib/wowDb';
 
 interface ItemTooltipProps {
   item: WowItem | null;
@@ -23,6 +23,17 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
   const ready = useSignal(false);
   const anchorRef = useSignal<HTMLElement>();
   const tipRef = useSignal<HTMLElement>();
+  // The item's Equip, Use and Chance on hit lines, fetched the first time it shows.
+  const effects = useSignal<{ id: number; lines: string[] } | null>(null);
+
+  // eslint-disable-next-line qwik/no-use-visible-task -- fetched in the browser, when the tooltip opens
+  useVisibleTask$(async ({ track }) => {
+    const shown = track(() => show.value || open);
+    const id = track(() => item?.id);
+    if (!shown || !id || effects.value?.id === id) return;
+    const lines = await itemEffectLines(id);
+    effects.value = { id, lines };
+  });
 
   // eslint-disable-next-line qwik/no-use-visible-task -- measures layout while shown
   useVisibleTask$(({ track, cleanup }) => {
@@ -125,6 +136,16 @@ export const ItemTooltip = component$<ItemTooltipProps>(({ item, enchant, side =
               {statEntries.map(([name, value]) => (
                 <li key={name} class="text-slate-200">
                   {name} +{value}
+                </li>
+              ))}
+            </ul>
+          )}
+          {/* What it does besides its stats: procs, on-use effects (green, as in the game). */}
+          {item && effects.value?.id === item.id && effects.value.lines.length > 0 && (
+            <ul class="mt-2 space-y-1">
+              {effects.value.lines.map(line => (
+                <li key={line} class="text-[#1eff00]">
+                  {line}
                 </li>
               ))}
             </ul>
