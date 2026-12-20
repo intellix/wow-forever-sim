@@ -1,5 +1,5 @@
 {
- "source": "https://www.wowsims.com/forever/bundle/spec_entry-DVasK3i-.entry.js",
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-BIgLa5-n.entry.js",
  "encounter": {
   "executeProportion20": 0.2,
   "executeProportion35": 0.35,
@@ -146,6 +146,7 @@
     "markOfTheWild": true,
     "powerWordFortitude": true,
     "shadowProtection": true,
+    "fireResistanceAura": true,
     "strengthOfEarthTotem": 1,
     "graceOfAirTotem": 1,
     "windfuryTotem": true,
@@ -850,8 +851,7 @@
    },
    "specOptions": {
     "classOptions": {
-     "imbueMh": "WindfuryWeapon",
-     "imbueMhSwap": "WindfuryWeapon"
+     "imbueMh": "WindfuryWeapon"
     }
    },
    "tanks": false,
@@ -1010,26 +1010,25 @@
   },
   "SpecProtectionWarrior": {
    "consumables": {
-    "flaskId": 274275,
+    "flaskId": 13510,
     "foodId": 20452,
     "conjuredId": 9421,
     "explosiveId": 260814,
-    "mhImbueId": 12643,
+    "mhImbueId": 18262,
     "elixirIds": [
      13452,
-     9088,
-     250335,
-     13445
+     250329,
+     9088
     ],
     "extraIds": [
-     10646,
-     17048,
+     21151,
      12451,
      12460,
-     5206,
      8410,
      12217
     ],
+    "resourcePotId": 13442,
+    "defensivePotId": 13455,
     "offensivePotId": 250943
    },
    "raidBuffs": {
@@ -1079,7 +1078,7 @@
     }
    },
    "tanks": false,
-   "talents": "05-05050005-150531120300001351",
+   "talents": "04-05050005-050530120301021351",
    "rotation": "Generic"
   }
  }
