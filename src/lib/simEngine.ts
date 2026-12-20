@@ -598,6 +598,14 @@ const toMetaAction = (entry: Record<string, any>): MetaAction | null => {
   return { spellId: id.spellId, itemId: id.itemId, tag: id.tag || undefined, rank: id.rank || undefined, category: entry.category, hasDot: entry.hasDot || undefined };
 };
 
+/** What the engine makes of the gear: its stats, items and enchants together, indexed by Stat (for the smoke tests, tests/). */
+export async function engineGearStats(config: BuildConfig): Promise<number[]> {
+  const request = (await buildRaidSimRequest(config, { iterations: 1 })) as Record<string, any>;
+  const out = await runOnPool('stats', { raid: request.raid, encounter: request.encounter });
+  if (out?.errorResult) throw engineError(out.errorResult);
+  return out?.raidStats?.parties?.[0]?.players?.[0]?.gearStats?.stats ?? [];
+}
+
 /** Asks the engine what the configured character has; the rotation builder offers just those. */
 export async function getCharacterMeta(config: BuildConfig): Promise<CharacterMeta> {
   const request = (await buildRaidSimRequest(config, { iterations: 1 })) as Record<string, any>;

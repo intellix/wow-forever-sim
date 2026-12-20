@@ -67,6 +67,15 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: npx tsc --noEmit -p . && npm run build
 
+      # What a build can't catch: wowsims changing the shape of its data (as
+      # v1.0.94 did its enchants'), so pages crash or the engine drops stats.
+      # The pull request is opened either way, marked when they fail.
+      - name: Smoke tests
+        id: tests
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true
+        run: npx playwright install --with-deps chromium && npm test
+
       - name: Open a pull request
         if: steps.diff.outputs.changed == 'true'
         uses: peter-evans/create-pull-request@v8
@@ -74,14 +83,21 @@ jobs:
           branch: wowsims-sync
           delete-branch: true
           commit-message: "${{ steps.diff.outputs.title }}"
-          title: "${{ steps.diff.outputs.title }}"
+          title: "${{ steps.tests.outcome == 'failure' && '⚠️ Tests fail: ' || '' }}${{ steps.diff.outputs.title }}"
           body: |
             The daily sync found changes in [wowsims/forever](https://github.com/wowsims/forever/releases/tag/${{ steps.diff.outputs.new }}).
 
             - wowsims: **${{ steps.diff.outputs.old }} → ${{ steps.diff.outputs.new }}**
             - Game data build: ${{ steps.diff.outputs.game }}
 
-            The site type-checks and builds with it. Merging deploys it.
+            ${{ steps.tests.outcome == 'failure' && '**⚠️ The smoke tests fail with it** (`npm test`: see this run''s log). Don''t merge until they pass: the deploy runs them too, and won''t go out until they do.' || 'The site type-checks, builds and passes the smoke tests (`npm test`) with it. Merging deploys it.' }}
 
             Presets and talents changed:
             ${{ steps.diff.outputs.files }}
+
+      # So a failing update shows as a failed run (and its email), not only in the pull request.
+      - name: Fail when the tests do
+        if: steps.tests.outcome == 'failure'
+        run: |
+          echo "::error::The smoke tests fail with this wowsims update: see the pull request."
+          exit 1

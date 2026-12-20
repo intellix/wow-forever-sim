@@ -32,6 +32,7 @@ npm install
 npm run dev          # http://localhost:5173
 npm run typecheck
 npm run lint
+npm test             # smoke tests in a browser (Playwright), against the dev server
 npm run build
 npm run serve        # the production build in wrangler's local Workers runtime
 ```
@@ -44,6 +45,10 @@ BLIZZARD_CLIENT_SECRET=...
 ```
 
 Without them, imports still work but have no talent groups or last-login time, and guild pages don't load.
+
+### Tests
+
+`npm test` runs the smoke tests in [`tests/`](tests/). They check that every spec's page loads its preset build and simulates it, that enchants count in the planner and in the engine, and that the item database's enchants and consumables have stats the planner can read. These catch a wowsims update that changes the shape of its data, which the build alone can't. Locally they use your installed Chrome; run `npx playwright install chromium` to use Playwright's own browser instead.
 
 ## Data
 
@@ -75,11 +80,11 @@ npm run sync:wowsims
 
 This fetches the latest release's `lib.wasm` and database and splits the database into the pieces the site loads on demand. It pre-compresses everything with Brotli and gzip, then re-extracts the presets, talents and stat weights (`scripts/`).
 
-The [Sync wowsims](.github/workflows/sync-wowsims.yml) workflow runs the sync twice a day. When anything changed, it opens a pull request.
+The [Sync wowsims](.github/workflows/sync-wowsims.yml) workflow runs the sync twice a day. When anything changed, it runs the smoke tests and opens a pull request. If the tests fail, the pull request's title starts with "⚠️ Tests fail" and the run fails, so you get GitHub's email.
 
 ## Deployment
 
-Every push to `main` deploys to Cloudflare through the [Deploy](.github/workflows/deploy.yml) workflow. This needs the `CLOUDFLARE_API_TOKEN` secret and the `CLOUDFLARE_ACCOUNT_ID` variable, plus the Blizzard credentials set as Worker secrets:
+Every push to `main` deploys to Cloudflare through the [Deploy](.github/workflows/deploy.yml) workflow, once the smoke tests pass. This needs the `CLOUDFLARE_API_TOKEN` secret and the `CLOUDFLARE_ACCOUNT_ID` variable, plus the Blizzard credentials set as Worker secrets:
 
 ```sh
 npx wrangler secret put BLIZZARD_CLIENT_ID

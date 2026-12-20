@@ -1,6 +1,6 @@
 {
   "name": "guild-forge",
-  "description": "Sweaty Sim \u2014 WoW Forever DPS simulator built on the wowsims/forever engine",
+  "description": "Sweaty Sim — WoW Forever DPS simulator built on the wowsims/forever engine",
   "private": true,
   "type": "module",
   "engines": {
@@ -21,10 +21,12 @@
     "serve": "wrangler dev",
     "start": "vite --open --mode ssr",
     "sync:wowsims": "node scripts/sync-wowsims.mjs",
+    "test": "playwright test",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
+    "@playwright/test": "^1.66.1",
     "@qwik.dev/core": "2.0.0-rc.6",
     "@qwik.dev/router": "2.0.0-rc.6",
     "@tailwindcss/vite": "^4.3.5",

@@ -31,6 +31,14 @@ jobs:
 
       - run: npm ci
 
+      # The smoke tests (tests/): every spec's page loads and simulates, and
+      # the engine counts what the gear carries. A failure stops the deploy.
+      - name: Install the tests' browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke tests
+        run: npm test
+
       - run: npm run build
 
       - name: Deploy to Cloudflare
