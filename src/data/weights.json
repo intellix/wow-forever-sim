@@ -1,5 +1,5 @@
 {
- "version": "v1.0.94",
+ "version": "v1.0.106",
  "specs": {
   "SpecDpsWarrior": [
    {
@@ -120,23 +120,67 @@
     "name": "Pre-BiS - Balanced",
     "stats": {
      "Stamina": 1.15,
-     "Strength": 0.63,
-     "Agility": 0.58,
+     "Strength": 0.62,
+     "Agility": 0.56,
      "Attack Power": 0.27,
      "Hit Rating": 0.04,
-     "Crit Rating": 0.43,
-     "Haste Rating": 0.26,
-     "Expertise Rating": 2.06,
+     "Crit Rating": 0.44,
+     "Haste Rating": 0.27,
+     "Expertise Rating": 2.16,
      "Armor Penetration": 0.11,
-     "Defense Rating": 0.41,
+     "Defense Rating": 0.32,
      "Block Rating": 0,
-     "Block Value": 0.8,
-     "Dodge Rating": 0.11,
-     "Parry Rating": 0.13,
+     "Block Value": 0.74,
+     "Dodge Rating": 0.09,
+     "Parry Rating": 0.11,
      "Armor": 0.07,
      "Bonus Armor": 0.07
     },
-    "mainHandDps": 1.38
+    "mainHandDps": 1.39
+   },
+   {
+    "name": "BiS - Offensive",
+    "stats": {
+     "Stamina": 1.15,
+     "Strength": 0.64,
+     "Agility": 0.74,
+     "Attack Power": 0.27,
+     "Hit Rating": 0.02,
+     "Crit Rating": 0.47,
+     "Haste Rating": 0.33,
+     "Expertise Rating": 0.95,
+     "Armor Penetration": 0.12,
+     "Defense Rating": 0.61,
+     "Block Rating": 0,
+     "Block Value": 1.1,
+     "Dodge Rating": 0.28,
+     "Parry Rating": 0.27,
+     "Armor": 0.1,
+     "Bonus Armor": 0.1
+    },
+    "mainHandDps": 1.35
+   },
+   {
+    "name": "BiS - Balanced",
+    "stats": {
+     "Stamina": 1.15,
+     "Strength": 0.63,
+     "Agility": 0.66,
+     "Attack Power": 0.27,
+     "Hit Rating": 0.68,
+     "Crit Rating": 0.49,
+     "Haste Rating": 0.28,
+     "Expertise Rating": 0.79,
+     "Armor Penetration": 0.12,
+     "Defense Rating": 0.5,
+     "Block Rating": 0,
+     "Block Value": 0.95,
+     "Dodge Rating": 0.2,
+     "Parry Rating": 0.22,
+     "Armor": 0.08,
+     "Bonus Armor": 0.08
+    },
+    "mainHandDps": 1.32
    }
   ],
   "SpecRetributionPaladin": [
@@ -352,7 +396,7 @@
   ],
   "SpecEnhancementShaman": [
    {
-    "name": "Pre-BiS",
+    "name": "Pre-Raid BiS",
     "stats": {
      "Strength": 2.2,
      "Agility": 1.54,
@@ -374,7 +418,7 @@
   ],
   "SpecBalanceDruid": [
    {
-    "name": "Pre-BiS",
+    "name": "Pre-Raid BiS",
     "stats": {
      "Intellect": 0.23,
      "Spirit": 0.02,
