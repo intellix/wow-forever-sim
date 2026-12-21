@@ -25,11 +25,17 @@ type Env = Parameters<typeof qwikRouter>[1];
 
 const fetch = async (request: Request, env: Env, ctx: PlatformCloudflarePages['ctx']): Promise<Response> => {
   const url = new URL(request.url);
-  // One address for the site: www. and the old workers.dev address go to
-  // sweatysim.com, path and all (a share link's #build= stays in the browser).
-  // Version previews (<id>-guild-forge.….workers.dev) are served as they are.
-  if (url.hostname.startsWith('www.') || url.hostname === OLD_HOST) {
+  // One address for the site, https://sweatysim.com: www., plain http and
+  // the old workers.dev address go there in one step, path and query and all
+  // (an old link's #build= stays in the browser). Version previews
+  // (<id>-guild-forge.….workers.dev) and local dev are served as they are.
+  // Plain http as the visitor sent it: Cloudflare's headers say (the URL
+  // can't: wrangler dev's is http://sweatysim.com for everything, and has none).
+  const scheme = request.headers.get('X-Forwarded-Proto') ?? /"scheme":"(\w+)"/.exec(request.headers.get('CF-Visitor') ?? '')?.[1];
+  const ours = url.hostname === SITE_HOST || url.hostname === `www.${SITE_HOST}`;
+  if (url.hostname === OLD_HOST || (ours && (url.hostname !== SITE_HOST || scheme === 'http'))) {
     url.hostname = SITE_HOST;
+    url.protocol = 'https:';
     return Response.redirect(url.toString(), 301);
   }
   if (url.pathname === '/sitemap.xml') {

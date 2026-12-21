@@ -14,6 +14,9 @@ import { spellIconUrl } from '~/lib/wowDb';
 // Here, beside what reads it; the route (routes/sim/[spec]) exports it, which is what Qwik needs.
 // eslint-disable-next-line qwik/loader-location
 export const useSpecPage = routeLoader$(async ({ params, status }) => {
+  // Not a spec page at all: nothing, and no 404 (a production build can run
+  // this loader on the homepage too: it imports this file).
+  if (!params.spec) return null;
   const page = specPageBySlug(params.spec);
   if (!page) {
     status(404);
