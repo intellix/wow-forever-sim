@@ -1,5 +1,5 @@
 {
- "source": "https://www.wowsims.com/forever/bundle/spec_entry-BIgLa5-n.entry.js",
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-CZDMpbr-.entry.js",
  "encounter": {
   "executeProportion20": 0.2,
   "executeProportion35": 0.35,
@@ -271,7 +271,7 @@
     "$expr": "S()"
    },
    "individualBuffs": {
-    "$expr": "w()"
+    "$expr": "C()"
    },
    "debuffs": {},
    "player": {
@@ -423,7 +423,7 @@
     "$expr": "b()"
    },
    "individualBuffs": {
-    "$expr": "S()"
+    "$expr": "x()"
    },
    "debuffs": {},
    "player": {
@@ -662,7 +662,7 @@
     "$expr": "k()"
    },
    "individualBuffs": {
-    "$expr": "j()"
+    "$expr": "A()"
    },
    "debuffs": {},
    "player": {
@@ -880,7 +880,7 @@
     "$expr": "D()"
    },
    "individualBuffs": {
-    "$expr": "k()"
+    "$expr": "O()"
    },
    "debuffs": {},
    "player": {
