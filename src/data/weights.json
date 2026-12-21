@@ -1,5 +1,5 @@
 {
- "version": "v1.0.106",
+ "version": "v1.0.112",
  "specs": {
   "SpecDpsWarrior": [
    {
@@ -240,8 +240,7 @@
      "Expertise Rating": 0.64,
      "MP5": 0.1
     },
-    "mainHandDps": 2.93,
-    "rangedDps": 1.63
+    "rangedDps": 0.31
    },
    {
     "name": "Turret",
@@ -256,7 +255,7 @@
      "Haste Rating": 0.71,
      "MP5": 0.66
     },
-    "rangedDps": 3.29
+    "rangedDps": 2.63
    },
    {
     "name": "Melee",
@@ -273,9 +272,9 @@
      "Expertise Rating": 1.84,
      "MP5": 0.22
     },
-    "mainHandDps": 4.5,
-    "offHandDps": 1.08,
-    "rangedDps": 0.23
+    "mainHandDps": 2.28,
+    "offHandDps": 1.11,
+    "rangedDps": 0.06
    }
   ],
   "SpecRogue": [
