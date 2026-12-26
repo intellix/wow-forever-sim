@@ -1,5 +1,5 @@
 {
- "source": "https://www.wowsims.com/forever/bundle/spec_entry-CZDMpbr-.entry.js",
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-jfv7gzPf.entry.js",
  "encounter": {
   "executeProportion20": 0.2,
   "executeProportion35": 0.35,
@@ -363,6 +363,7 @@
    "consumables": {
     "flaskId": 13512,
     "foodId": 13933,
+    "explosiveId": 277499,
     "mhImbueId": 20750,
     "mhWeaponImbueId": 277502,
     "elixirIds": [
@@ -370,6 +371,9 @@
      250348,
      250341,
      250329
+    ],
+    "extraIds": [
+     277493
     ],
     "resourcePotId": 13444
    },
@@ -522,7 +526,7 @@
     "foodId": 13933,
     "conjuredId": 12662,
     "explosiveId": 284868,
-    "mhImbueId": 3824,
+    "mhImbueId": 18262,
     "elixirIds": [
      21546,
      13452,
@@ -793,7 +797,7 @@
     "foodId": 250067,
     "conjuredId": 12662,
     "explosiveId": 260814,
-    "mhImbueId": 3824,
+    "mhImbueId": 18262,
     "elixirIds": [
      250341,
      250343,
@@ -809,7 +813,8 @@
      12217,
      12460,
      8410,
-     12451
+     12451,
+     21151
     ],
     "resourcePotId": 13444
    },

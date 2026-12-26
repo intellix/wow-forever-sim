@@ -1,5 +1,5 @@
 {
- "version": "v1.0.112",
+ "version": "v1.0.148",
  "specs": {
   "SpecDpsWarrior": [
    {
@@ -33,49 +33,19 @@
     "offHandDps": 0
    },
    {
-    "name": "Pre-BiS - Fury 2H",
-    "stats": {
-     "Strength": 2.2,
-     "Agility": 1.94,
-     "Attack Power": 1,
-     "Armor Penetration": 0.46,
-     "Hit Rating": 5.17,
-     "Haste Rating": 2.06,
-     "Crit Rating": 2.55,
-     "Expertise Rating": 2.26
-    },
-    "mainHandDps": 13.89,
-    "offHandDps": 0
-   },
-   {
     "name": "BiS - Fury",
     "stats": {
      "Strength": 2.2,
-     "Agility": 1.69,
+     "Agility": 1.49,
      "Attack Power": 1,
-     "Armor Penetration": 0.45,
-     "Hit Rating": 2.14,
-     "Haste Rating": 2.01,
-     "Crit Rating": 2.21,
-     "Expertise Rating": 2.29
+     "Armor Penetration": 0.44,
+     "Hit Rating": 2.41,
+     "Haste Rating": 2.11,
+     "Crit Rating": 1.98,
+     "Expertise Rating": 2.62
     },
-    "mainHandDps": 10.42,
-    "offHandDps": 4.13
-   },
-   {
-    "name": "BiS - Fury 2H",
-    "stats": {
-     "Strength": 2.2,
-     "Agility": 1.87,
-     "Attack Power": 1,
-     "Armor Penetration": 0.47,
-     "Hit Rating": 0.13,
-     "Haste Rating": 2.09,
-     "Crit Rating": 2.51,
-     "Expertise Rating": 1.65
-    },
-    "mainHandDps": 14.05,
-    "offHandDps": 0
+    "mainHandDps": 10.52,
+    "offHandDps": 4.2
    },
    {
     "name": "BiS - Arms",
@@ -188,39 +158,39 @@
     "name": "Holy Shock",
     "stats": {
      "Strength": 2.4,
-     "Agility": 1.91,
-     "Intellect": 1.77,
-     "Spell Damage": 2.47,
-     "Holy Damage": 2.06,
-     "Spell Piercing": 0.84,
+     "Agility": 1.64,
+     "Intellect": 0.97,
+     "Spell Damage": 1.76,
+     "Holy Damage": 1.76,
+     "Spell Piercing": 0.17,
      "Attack Power": 1,
-     "Hit Rating": 7.23,
-     "Crit Rating": 3,
-     "Haste Rating": 2.73,
-     "Armor Penetration": 0.22,
-     "Expertise Rating": 4.81,
-     "MP5": 0.01
+     "Hit Rating": 5.958,
+     "Crit Rating": 2.457,
+     "Haste Rating": 1.603,
+     "Armor Penetration": 0.24,
+     "Expertise Rating": 4.614,
+     "MP5": 0.3
     },
-    "mainHandDps": 14.02
+    "mainHandDps": 14.36
    },
    {
     "name": "Unsealed Wrath",
     "stats": {
      "Strength": 2.4,
-     "Agility": 1.91,
-     "Intellect": 1.48,
-     "Spell Damage": 1.95,
-     "Holy Damage": 1.59,
-     "Spell Piercing": 0.66,
+     "Agility": 1.79,
+     "Intellect": 1.11,
+     "Spell Damage": 1.46,
+     "Holy Damage": 1.46,
+     "Spell Piercing": 0.17,
      "Attack Power": 1,
-     "Hit Rating": 7.76,
-     "Crit Rating": 2.74,
-     "Haste Rating": 3.53,
-     "Armor Penetration": 0.23,
-     "Expertise Rating": 5.45,
-     "MP5": 0.01
+     "Hit Rating": 6.726,
+     "Crit Rating": 2.458,
+     "Haste Rating": 2.067,
+     "Armor Penetration": 0.25,
+     "Expertise Rating": 5.341,
+     "MP5": 0.03
     },
-    "mainHandDps": 14.14
+    "mainHandDps": 14.25
    }
   ],
   "SpecHunter": [
@@ -252,7 +222,7 @@
      "Armor Penetration": 0.12,
      "Hit Rating": 1.32,
      "Crit Rating": 0.87,
-     "Haste Rating": 0.71,
+     "Haste Rating": 0.84,
      "MP5": 0.66
     },
     "rangedDps": 2.63
@@ -268,7 +238,7 @@
      "Armor Penetration": 0.15,
      "Hit Rating": 2.32,
      "Crit Rating": 1.13,
-     "Haste Rating": 0.83,
+     "Haste Rating": 1.14,
      "Expertise Rating": 1.84,
      "MP5": 0.22
     },
