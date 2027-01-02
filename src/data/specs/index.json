@@ -1,5 +1,5 @@
 {
- "source": "https://www.wowsims.com/forever/bundle/spec_entry-CZDMpbr-.entry.js",
+ "source": "https://www.wowsims.com/forever/bundle/spec_entry-aLsjyhbW.entry.js",
  "encounter": {
   "executeProportion20": 0.2,
   "executeProportion35": 0.35,
@@ -191,7 +191,7 @@
     "assumeBleedActive": true
    },
    "tanks": false,
-   "talents": "-50230332123110125511-055",
+   "talents": "",
    "rotation": "Adaptive Bear"
   },
   "SpecFeralCatDruid": {
@@ -245,7 +245,7 @@
     "vindication": true
    },
    "player": {
-    "race": "RaceTauren",
+    "race": "RaceNightElf",
     "profession1": "Engineering",
     "profession2": "Enchanting",
     "distanceFromTarget": 25,
@@ -256,7 +256,7 @@
     "assumeBleedActive": true
    },
    "tanks": false,
-   "talents": "050021-53200032123012125001-055",
+   "talents": "",
    "rotation": "Adaptive Cat"
   },
   "SpecRestorationDruid": {
@@ -265,13 +265,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "b()"
+    "$expr": "y()"
    },
    "partyBuffs": {
-    "$expr": "S()"
+    "$expr": "x()"
    },
    "individualBuffs": {
-    "$expr": "C()"
+    "$expr": "S()"
    },
    "debuffs": {},
    "player": {
@@ -363,6 +363,7 @@
    "consumables": {
     "flaskId": 13512,
     "foodId": 13933,
+    "explosiveId": 277499,
     "mhImbueId": 20750,
     "mhWeaponImbueId": 277502,
     "elixirIds": [
@@ -370,6 +371,9 @@
      250348,
      250341,
      250329
+    ],
+    "extraIds": [
+     277493
     ],
     "resourcePotId": 13444
    },
@@ -408,7 +412,7 @@
     }
    },
    "tanks": false,
-   "talents": "050205223101311531-5500003-003",
+   "talents": "",
    "rotation": "Arcane"
   },
   "SpecHolyPaladin": {
@@ -417,13 +421,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "v()"
+    "$expr": "g()"
    },
    "partyBuffs": {
-    "$expr": "b()"
+    "$expr": "v()"
    },
    "individualBuffs": {
-    "$expr": "x()"
+    "$expr": "y()"
    },
    "debuffs": {},
    "player": {
@@ -434,7 +438,7 @@
     "classOptions": {}
    },
    "tanks": false,
-   "talents": "55320015022101251-503020005001",
+   "talents": "",
    "rotation": "Holy Testing"
   },
   "SpecProtectionPaladin": {
@@ -522,7 +526,7 @@
     "foodId": 13933,
     "conjuredId": 12662,
     "explosiveId": 284868,
-    "mhImbueId": 3824,
+    "mhImbueId": 18262,
     "elixirIds": [
      21546,
      13452,
@@ -656,13 +660,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "D()"
+    "$expr": "T()"
    },
    "partyBuffs": {
-    "$expr": "k()"
+    "$expr": "D()"
    },
    "individualBuffs": {
-    "$expr": "A()"
+    "$expr": "O()"
    },
    "debuffs": {},
    "player": {
@@ -678,7 +682,7 @@
     }
    },
    "tanks": false,
-   "talents": "00500502103-33505003030121531",
+   "talents": "",
    "rotation": "Disc Testing"
   },
   "SpecRogue": {
@@ -688,8 +692,8 @@
     "conjuredId": 7676,
     "mhImbueId": 18262,
     "ohImbueId": 18262,
-    "mhWeaponImbueId": 8928,
-    "ohWeaponImbueId": 8985,
+    "mhWeaponImbueId": 8985,
+    "ohWeaponImbueId": 8928,
     "elixirIds": [
      13452,
      250335,
@@ -730,7 +734,7 @@
     "classOptions": {}
    },
    "tanks": false,
-   "talents": "00530320201-3200132202012321551",
+   "talents": "",
    "rotation": "Direct APL"
   },
   "SpecElementalShaman": {
@@ -793,7 +797,7 @@
     "foodId": 250067,
     "conjuredId": 12662,
     "explosiveId": 260814,
-    "mhImbueId": 3824,
+    "mhImbueId": 18262,
     "elixirIds": [
      250341,
      250343,
@@ -809,7 +813,8 @@
      12217,
      12460,
      8410,
-     12451
+     12451,
+     21151
     ],
     "resourcePotId": 13444
    },
@@ -842,7 +847,7 @@
     "giftOfArthas": true
    },
    "player": {
-    "race": "RaceDwarf",
+    "race": "RaceWindshaperSkyborne",
     "profession1": "Engineering",
     "profession2": "Leatherworking",
     "distanceFromTarget": 5,
@@ -874,13 +879,13 @@
     "resourcePotId": 13444
    },
    "raidBuffs": {
-    "$expr": "T()"
+    "$expr": "C()"
    },
    "partyBuffs": {
-    "$expr": "D()"
+    "$expr": "T()"
    },
    "individualBuffs": {
-    "$expr": "O()"
+    "$expr": "E()"
    },
    "debuffs": {},
    "player": {
@@ -892,7 +897,7 @@
     "classOptions": {}
    },
    "tanks": false,
-   "talents": "--5533523315513151",
+   "talents": "",
    "rotation": "Chain Heal"
   },
   "SpecWarlock": {
@@ -1005,7 +1010,7 @@
     }
    },
    "tanks": false,
-   "talents": "30303213102-050530035122100231",
+   "talents": "",
    "rotation": "Fury"
   },
   "SpecProtectionWarrior": {
@@ -1078,7 +1083,7 @@
     }
    },
    "tanks": false,
-   "talents": "04-05050005-050530120301021351",
+   "talents": "",
    "rotation": "Generic"
   }
  }

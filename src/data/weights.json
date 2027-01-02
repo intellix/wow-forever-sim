@@ -1,5 +1,5 @@
 {
- "version": "v1.0.112",
+ "version": "v1.0.186",
  "specs": {
   "SpecDpsWarrior": [
    {
@@ -33,63 +33,33 @@
     "offHandDps": 0
    },
    {
-    "name": "Pre-BiS - Fury 2H",
-    "stats": {
-     "Strength": 2.2,
-     "Agility": 1.94,
-     "Attack Power": 1,
-     "Armor Penetration": 0.46,
-     "Hit Rating": 5.17,
-     "Haste Rating": 2.06,
-     "Crit Rating": 2.55,
-     "Expertise Rating": 2.26
-    },
-    "mainHandDps": 13.89,
-    "offHandDps": 0
-   },
-   {
     "name": "BiS - Fury",
     "stats": {
      "Strength": 2.2,
-     "Agility": 1.69,
+     "Agility": 1.49,
      "Attack Power": 1,
-     "Armor Penetration": 0.45,
-     "Hit Rating": 2.14,
-     "Haste Rating": 2.01,
-     "Crit Rating": 2.21,
-     "Expertise Rating": 2.29
+     "Armor Penetration": 0.44,
+     "Hit Rating": 2.41,
+     "Haste Rating": 2.11,
+     "Crit Rating": 1.98,
+     "Expertise Rating": 2.62
     },
-    "mainHandDps": 10.42,
-    "offHandDps": 4.13
-   },
-   {
-    "name": "BiS - Fury 2H",
-    "stats": {
-     "Strength": 2.2,
-     "Agility": 1.87,
-     "Attack Power": 1,
-     "Armor Penetration": 0.47,
-     "Hit Rating": 0.13,
-     "Haste Rating": 2.09,
-     "Crit Rating": 2.51,
-     "Expertise Rating": 1.65
-    },
-    "mainHandDps": 14.05,
-    "offHandDps": 0
+    "mainHandDps": 10.52,
+    "offHandDps": 4.2
    },
    {
     "name": "BiS - Arms",
     "stats": {
      "Strength": 2.2,
-     "Agility": 1.85,
+     "Agility": 1.92,
      "Attack Power": 1,
      "Armor Penetration": 0.5,
-     "Hit Rating": 0.09,
-     "Haste Rating": 1.36,
-     "Crit Rating": 2.38,
-     "Expertise Rating": 1.64
+     "Hit Rating": 4.88,
+     "Haste Rating": 1.32,
+     "Crit Rating": 2.54,
+     "Expertise Rating": 1.78
     },
-    "mainHandDps": 17.27,
+    "mainHandDps": 17.24,
     "offHandDps": 0
    }
   ],
@@ -188,39 +158,89 @@
     "name": "Holy Shock",
     "stats": {
      "Strength": 2.4,
-     "Agility": 1.91,
-     "Intellect": 1.77,
-     "Spell Damage": 2.47,
-     "Holy Damage": 2.06,
-     "Spell Piercing": 0.84,
+     "Agility": 1.64,
+     "Intellect": 0.97,
+     "Spell Damage": 1.76,
+     "Holy Damage": 1.76,
+     "Spell Piercing": 0.17,
      "Attack Power": 1,
-     "Hit Rating": 7.23,
-     "Crit Rating": 3,
-     "Haste Rating": 2.73,
-     "Armor Penetration": 0.22,
-     "Expertise Rating": 4.81,
-     "MP5": 0.01
+     "Hit Rating": 5.958,
+     "Crit Rating": 2.457,
+     "Haste Rating": 1.603,
+     "Armor Penetration": 0.24,
+     "Expertise Rating": 4.614,
+     "MP5": 0.3
     },
-    "mainHandDps": 14.02
+    "mainHandDps": 14.36
    },
    {
     "name": "Unsealed Wrath",
     "stats": {
      "Strength": 2.4,
-     "Agility": 1.91,
-     "Intellect": 1.48,
-     "Spell Damage": 1.95,
-     "Holy Damage": 1.59,
-     "Spell Piercing": 0.66,
+     "Agility": 1.79,
+     "Intellect": 1.11,
+     "Spell Damage": 1.46,
+     "Holy Damage": 1.46,
+     "Spell Piercing": 0.17,
      "Attack Power": 1,
-     "Hit Rating": 7.76,
-     "Crit Rating": 2.74,
-     "Haste Rating": 3.53,
-     "Armor Penetration": 0.23,
-     "Expertise Rating": 5.45,
-     "MP5": 0.01
+     "Hit Rating": 6.726,
+     "Crit Rating": 2.458,
+     "Haste Rating": 2.067,
+     "Armor Penetration": 0.25,
+     "Expertise Rating": 5.341,
+     "MP5": 0.03
     },
-    "mainHandDps": 14.14
+    "mainHandDps": 14.25
+   }
+  ],
+  "SpecProtectionPaladin": [
+   {
+    "name": "Pre-BiS - Balanced",
+    "stats": {
+     "Stamina": 0.335,
+     "Strength": 1.411,
+     "Spell Damage": 4.245,
+     "Holy Damage": 4.245,
+     "Agility": 13.799,
+     "Attack Power": 0.455,
+     "Hit Rating": 1.718,
+     "Haste Rating": 4.022,
+     "Crit Rating": 3.075,
+     "Armor Penetration": 0.065,
+     "Expertise Rating": 14.777,
+     "Defense Rating": 30.344,
+     "Block Rating": 5.773,
+     "Block Value": 11.271,
+     "Dodge Rating": 15.582,
+     "Parry Rating": 12.897,
+     "Armor": 0.998,
+     "Bonus Armor": 0.998
+    },
+    "mainHandDps": 5.845
+   },
+   {
+    "name": "BiS - Balanced",
+    "stats": {
+     "Stamina": 0.169,
+     "Strength": 1.801,
+     "Spell Damage": 4.596,
+     "Holy Damage": 4.596,
+     "Agility": 22.164,
+     "Attack Power": 0.461,
+     "Hit Rating": 1.05,
+     "Haste Rating": 5.453,
+     "Crit Rating": 3.225,
+     "Armor Penetration": 0.082,
+     "Expertise Rating": 10.461,
+     "Defense Rating": 46.062,
+     "Block Rating": 22.405,
+     "Block Value": 19.455,
+     "Dodge Rating": 26.863,
+     "Parry Rating": 21.991,
+     "Armor": 0.998,
+     "Bonus Armor": 0.998
+    },
+    "mainHandDps": 6.106
    }
   ],
   "SpecHunter": [
@@ -252,7 +272,7 @@
      "Armor Penetration": 0.12,
      "Hit Rating": 1.32,
      "Crit Rating": 0.87,
-     "Haste Rating": 0.71,
+     "Haste Rating": 0.84,
      "MP5": 0.66
     },
     "rangedDps": 2.63
@@ -268,7 +288,7 @@
      "Armor Penetration": 0.15,
      "Hit Rating": 2.32,
      "Crit Rating": 1.13,
-     "Haste Rating": 0.83,
+     "Haste Rating": 1.14,
      "Expertise Rating": 1.84,
      "MP5": 0.22
     },
@@ -452,25 +472,52 @@
   ],
   "SpecFeralBearDruid": [
    {
-    "name": "Bear",
+    "name": "Defensive",
     "stats": {
-     "Strength": 0.459347,
-     "Agility": 0.439837,
-     "Stamina": 1.110559,
-     "Attack Power": 0.208794,
-     "Hit Rating": 0.733454,
-     "Crit Rating": 0.345006,
-     "Haste Rating": 0.14917,
-     "Armor Penetration": 0.073036,
-     "Expertise Rating": 2.149009,
-     "Defense Rating": 1.870627,
-     "Dodge Rating": 0.222519,
-     "Armor": 0.202107,
-     "Bonus Armor": 0.202107,
-     "Health": 0.052131,
-     "Intellect": 0.000966
+     "Strength": 0.57451275,
+     "Agility": 1,
+     "Stamina": 2.32643926,
+     "Attack Power": 0.26515973,
+     "Feral Attack Power": 0.26515973,
+     "Hit Rating": 10.33269649,
+     "Crit Rating": 6.75505786,
+     "Haste Rating": 2.92435161,
+     "Expertise Rating": 17.69807416,
+     "Armor Penetration": 0.09411837,
+     "Spell Piercing": 0.06078075,
+     "Defense Rating": 2.05738229,
+     "Dodge Rating": 11.00060671,
+     "Armor": 0.17860492,
+     "Bonus Armor": 0.17860492,
+     "Health": 0.11845613,
+     "Fire Resistance": 2.15979655,
+     "Shadow Resistance": 0.1881813
     },
-    "mainHandDps": 2.923117
+    "mainHandDps": 3.71223626
+   },
+   {
+    "name": "Offensive",
+    "stats": {
+     "Strength": 1.14902551,
+     "Agility": 1,
+     "Stamina": 1.33207816,
+     "Attack Power": 0.53031947,
+     "Feral Attack Power": 0.53031947,
+     "Hit Rating": 19.03739827,
+     "Crit Rating": 12.45114073,
+     "Haste Rating": 5.71013812,
+     "Expertise Rating": 34.59371228,
+     "Armor Penetration": 0.18823675,
+     "Spell Piercing": 0.11003387,
+     "Defense Rating": 1.11906854,
+     "Dodge Rating": 5.55985261,
+     "Armor": 0.10268794,
+     "Bonus Armor": 0.10268794,
+     "Health": 0.06782966,
+     "Fire Resistance": 1.23347567,
+     "Shadow Resistance": 0.10886205
+    },
+    "mainHandDps": 7.42447252
    }
   ]
  }
